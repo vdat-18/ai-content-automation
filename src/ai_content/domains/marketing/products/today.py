@@ -6,7 +6,8 @@ Each rule reads one ledger and gives to-do items (kind, title, why, link):
 - `planned`: a post of the posting calendar that is due, or overdue and neither done nor skipped;
 - `measure`: a post with no numbers near 24 hours, 3 days or 7 days after posting (results ledger);
 - `refresh`: a post the results ledger flags, with its cheapest way to try again;
-- `cadence`: how many posts went out in the last 7 days per platform against 2-5 a week;
+- `cadence`: how many posts went out in the last 7 days per account (per platform for posts
+  without an account) against 2-5 a week;
 - `post`: a finished output that is not posted anywhere and not planned;
 - `series`: the next part of a numbered series;
 - `trend`: a top-scoring trend product that has no video yet.
@@ -23,6 +24,7 @@ from typing import Any
 
 from .originality import NEAR, SAME, compare, display_name
 from .projects import product_of
+from .results import group_key
 from .samples import deadline_state
 from .series import part_label, series_parts
 
@@ -110,6 +112,17 @@ def _item(
     }
 
 
+def account_names(accounts: list[dict[str, Any]] | None) -> dict[str, str]:
+    return {a["account_id"]: a["label"] for a in accounts or []}
+
+
+def where(item: dict[str, Any], names: dict[str, str] | None = None) -> str:
+    """The platform of a post or plan, with its account's label when it has one."""
+    label = item.get("account_label") or (names or {}).get(item.get("account_id") or "")
+    platform = PLATFORMS[item["platform"]]
+    return f"{label} ({platform})" if label else platform
+
+
 def _hours(delta: timedelta) -> float:
     return delta.total_seconds() / 3600
 
@@ -139,7 +152,10 @@ def sample_items(samples: list[dict[str, Any]], today: date) -> list[dict[str, A
 
 
 def plan_items(
-    plans: list[dict[str, Any]], now: datetime, titles: dict[str, str]
+    plans: list[dict[str, Any]],
+    now: datetime,
+    titles: dict[str, str],
+    names: dict[str, str] | None = None,
 ) -> list[dict[str, Any]]:
     items = []
     for plan in plans:
@@ -147,7 +163,7 @@ def plan_items(
             continue
         overdue = plan["planned_at"] <= now
         name = output_name(plan["source_kind"], plan["source_id"], plan["variant_id"], titles)
-        platform = PLATFORMS[plan["platform"]]
+        platform = where(plan, names)
         items.append(
             _item(
                 "planned",
@@ -181,7 +197,7 @@ def measure_items(
                             "measure",
                             f"{post['post_id']}:{hour}",
                             "measure",
-                            f"Add the {label} numbers of {name} on {PLATFORMS[post['platform']]}",
+                            f"Add the {label} numbers of {name} on {where(post)}",
                             "Read them in TikTok Studio (or the platform's analytics) and add "
                             "them in Results. They are compared with your usual views.",
                             "/results",
@@ -219,47 +235,69 @@ def refresh_items(described: list[dict[str, Any]], titles: dict[str, str]) -> li
 
 
 def cadence(
-    described: list[dict[str, Any]], plans: list[dict[str, Any]], now: datetime
+    described: list[dict[str, Any]],
+    plans: list[dict[str, Any]],
+    now: datetime,
+    accounts: list[dict[str, Any]] | None = None,
 ) -> list[dict[str, Any]]:
-    """Posts of the last 7 days and plans of the next 7 days per platform, TikTok first. Only
-    platforms in use are listed."""
-    posted = [p["platform"] for p in described if now - WEEK < p["posted_at"] <= now]
+    """Posts of the last 7 days and plans of the next 7 days per account, and per platform for
+    those without an account, TikTok first. Every account is listed, even with no post; a platform
+    only when in use (TikTok always, unless an account of it is listed)."""
+    posted = [group_key(p) for p in described if now - WEEK < p["posted_at"] <= now]
     planned = [
-        p["platform"]
+        group_key(p)
         for p in plans
         if p["status"] == "planned" and now <= p["planned_at"] < now + WEEK
     ]
-    used = {"tiktok", *posted, *planned}
+    by_id = {a["account_id"]: a for a in accounts or []}
+    used = {*by_id, *posted, *planned}
+    if not any(a["platform"] == "tiktok" for a in by_id.values()):
+        used.add("tiktok")
     rows = []
     for platform in PLATFORMS:
-        if platform not in used:
-            continue
-        load = posted.count(platform) + planned.count(platform)
-        rows.append(
-            {
-                "platform": platform,
-                "posted_7d": posted.count(platform),
-                "planned_7d": planned.count(platform),
-                "state": "low"
-                if load < WEEKLY_MIN
-                else "full"
-                if load >= WEEKLY_MAX
-                else "on_track",
-            }
-        )
+        groups = [
+            platform,
+            *sorted(
+                (k for k, a in by_id.items() if a["platform"] == platform),
+                key=lambda k: by_id[k]["label"],
+            ),
+        ]
+        for key in groups:
+            if key not in used:
+                continue
+            load = posted.count(key) + planned.count(key)
+            account = by_id.get(key)
+            rows.append(
+                {
+                    "platform": platform,
+                    **({"account_id": key, "account_label": account["label"]} if account else {}),
+                    "posted_7d": posted.count(key),
+                    "planned_7d": planned.count(key),
+                    "state": "low"
+                    if load < WEEKLY_MIN
+                    else "full"
+                    if load >= WEEKLY_MAX
+                    else "on_track",
+                }
+            )
     return rows
 
 
 def cadence_items(rows: list[dict[str, Any]], has_ready: bool) -> list[dict[str, Any]]:
     items = []
     for row in rows:
-        name, posted = PLATFORMS[row["platform"]], row["posted_7d"]
+        name = (
+            f"{row['account_label']} ({PLATFORMS[row['platform']]})"
+            if "account_id" in row
+            else PLATFORMS[row["platform"]]
+        )
+        posted = row["posted_7d"]
         load = posted + row["planned_7d"]
         if row["state"] == "low":
             items.append(
                 _item(
                     "cadence",
-                    row["platform"],
+                    row.get("account_id") or row["platform"],
                     "cadence",
                     f"{name}: {posted} {'post' if posted == 1 else 'posts'} in the last 7 days"
                     + (f", {row['planned_7d']} planned" if row["planned_7d"] else ""),
@@ -274,7 +312,7 @@ def cadence_items(rows: list[dict[str, Any]], has_ready: bool) -> list[dict[str,
             items.append(
                 _item(
                     "cadence",
-                    row["platform"],
+                    row.get("account_id") or row["platform"],
                     "cadence",
                     f"{name}: {load} posts this week, enough",
                     f"More than {WEEKLY_MAX} a week adds little. Use the time to add numbers and "
@@ -386,6 +424,7 @@ def build_board(
     trends: list[dict[str, Any]],
     projects: list[str],
     titles: dict[str, str],
+    accounts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """The prioritized to-do list and the weekly cadence."""
     taken = {output_key(p["source_kind"], p["source_id"], p["variant_id"]) for p in described}
@@ -394,7 +433,7 @@ def build_board(
         for p in plans
         if p["status"] == "planned"
     }
-    rows = cadence(described, plans, now)
+    rows = cadence(described, plans, now, accounts)
     ready = ready_items(finished, taken, titles)
     if all(row["state"] == "full" for row in rows):
         ready = []
@@ -402,7 +441,7 @@ def build_board(
     main_posted = {p["source_id"] for p in described if p["source_kind"] == "video"}
     items = [
         *sample_items(samples, today),
-        *plan_items(plans, now, titles),
+        *plan_items(plans, now, titles, account_names(accounts)),
         *measure_items(described, now, titles),
         *refresh_items(described, titles),
         *cadence_items(rows, bool(ready)),
@@ -443,11 +482,13 @@ def plan_warnings(
     described: list[dict[str, Any]],
     plans: list[dict[str, Any]],
     fingerprints: dict[str, dict[str, Any]],
+    names: dict[str, str] | None = None,
 ) -> list[dict[str, str]]:
-    """What is wrong with a plan: the output is already posted or planned, it breaks the 2-5 a week
-    rhythm, the silent version is on the same day as its main video, or it is nearly the same as
-    another output of the product posted or planned close by (judged from the fingerprints the
-    originality guard has taken)."""
+    """What is wrong with a plan: the output is already posted or planned (on another account too),
+    it breaks the 2-5 a week rhythm of its account, the silent version is on the same day as its
+    main video, or it is nearly the same as another output of the product posted or planned close
+    by, on the same account or on another account of the platform (judged from the fingerprints the
+    originality guard has taken). `names` maps account ids to labels."""
     kind, source_id, variant, platform = (
         plan["source_kind"],
         plan["source_id"],
@@ -467,18 +508,26 @@ def plan_warnings(
         == output_key(kind, source_id, variant)
     ]
     for event in same:
-        where = PLATFORMS[event["platform"]]
         state = "planned" if event["plan"] else "posted"
+        other_account = bool(event.get("account_id")) and (
+            event.get("account_id") != plan.get("account_id")
+        )
         warn(
             "same_output",
-            f"This output is already {state} on {where}. Posting the same video twice, or on "
-            "several accounts, splits its reach and looks like a repeat.",
+            f"This output is already {state} on {where(event, names)}. "
+            + (
+                "The same video on two accounts is penalised: platforms count it as unoriginal "
+                "content and cut the reach of the accounts."
+                if other_account
+                else "Posting the same video twice, or on several accounts, splits its reach and "
+                "looks like a repeat."
+            ),
         )
-    mine = [e for e in events if e["platform"] == platform]
+    mine = [e for e in events if group_key(e) == group_key(plan)]
     if too_many([e["at"] for e in mine], plan["planned_at"]):
         warn(
             "cadence",
-            f"This would be more than {WEEKLY_MAX} posts in 7 days on {PLATFORMS[platform]}. "
+            f"This would be more than {WEEKLY_MAX} posts in 7 days on {where(plan, names)}. "
             f"Keep to {WEEKLY_MIN}-{WEEKLY_MAX} a week.",
         )
     pair = {"video": "silent", "silent": "video"}.get(kind)
@@ -493,7 +542,10 @@ def plan_warnings(
             "The silent version and the main video use the same clips: post them on different days.",
         )
     target = fingerprints.get(fingerprint_id(kind, source_id, variant))
-    for event in mine:
+    for event in (e for e in events if e["platform"] == platform):
+        separate = group_key(event) != group_key(plan)
+        if separate and not (event.get("account_id") and plan.get("account_id")):
+            continue
         other = fingerprints.get(
             fingerprint_id(event["source_kind"], event["source_id"], event["variant_id"])
         )
@@ -508,10 +560,20 @@ def plan_warnings(
         score = compare(target, other)["score"]
         if score >= NEAR:
             what = "the same as" if score >= SAME else "very close to"
-            warn(
-                "too_similar",
-                f"This is {what} {display_name(other)} ({round(score * 100)}%), which is "
-                f"{'planned' if event['plan'] else 'posted'} within {CLOSE.days} days. Leave more "
-                "time between them or change this one.",
-            )
+            state = "planned" if event["plan"] else "posted"
+            if separate:
+                warn(
+                    "similar_other_account",
+                    f"This is {what} {display_name(other)} ({round(score * 100)}%), which is "
+                    f"{state} on {where(event, names)} within {CLOSE.days} days. Near-identical "
+                    "videos on two accounts look like an account network: make this one different "
+                    "or leave more time.",
+                )
+            else:
+                warn(
+                    "too_similar",
+                    f"This is {what} {display_name(other)} ({round(score * 100)}%), which is "
+                    f"{state} within {CLOSE.days} days. Leave more time between them or change "
+                    "this one.",
+                )
     return warnings

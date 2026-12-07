@@ -28,10 +28,12 @@ class NewPlan(BaseModel):
     variant_id: str | None = Field(default=None, pattern=r"^(hook|reply)_\d+$")
     platform: Platform
     planned_at: AwareDatetime
+    account_id: str | None = Field(default=None, max_length=64)
 
 
 class PlanChanges(BaseModel):
     platform: Platform | None = None
+    account_id: str | None = Field(default=None, max_length=64)
     planned_at: AwareDatetime | None = None
 
 
@@ -54,6 +56,12 @@ async def board(service: TodayService = Depends(get_today_service)) -> dict[str,
     return await service.board()
 
 
+@router.get("/week")
+async def week(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
+    """The review of the last 7 days per account, and a short list of next actions."""
+    return await service.week()
+
+
 @router.get("/plans")
 async def plans(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
     return {"items": await service.plans()}
@@ -65,7 +73,7 @@ async def create_plan(
 ) -> dict[str, Any]:
     try:
         return await service.create_plan(body.model_dump())
-    except (PlanNotFound, ValueError) as error:
+    except (PlanNotFound, ResultNotFound, ValueError) as error:
         raise _problem(error) from error
 
 
@@ -76,7 +84,7 @@ async def reschedule(
     changes = body.model_dump(exclude_none=True)
     try:
         return await service.reschedule(plan_id, changes)
-    except (PlanNotFound, PlanConflict) as error:
+    except (PlanNotFound, PlanConflict, ResultNotFound, ValueError) as error:
         raise _problem(error) from error
 
 

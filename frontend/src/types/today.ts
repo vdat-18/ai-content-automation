@@ -21,6 +21,9 @@ export interface Todo {
 
 export interface Cadence {
   platform: Platform;
+  /** only on the rows of an account */
+  account_id?: string;
+  account_label?: string;
   posted_7d: number;
   planned_7d: number;
   state: "low" | "on_track" | "full";
@@ -34,13 +37,15 @@ export interface Board {
 }
 
 export interface PlanWarning {
-  code: "same_output" | "cadence" | "silent_same_day" | "too_similar";
+  code: "same_output" | "cadence" | "silent_same_day" | "too_similar" | "similar_other_account";
   message: string;
 }
 
 export interface Plan extends TodoSource {
   plan_id: string;
   platform: Platform;
+  account_id: string | null;
+  account_label: string | null;
   /** ISO time */
   planned_at: string;
   status: "planned" | "done" | "skipped";
@@ -53,5 +58,65 @@ export interface Plan extends TodoSource {
 
 export interface NewPlan extends TodoSource {
   platform: Platform;
+  account_id?: string;
   planned_at: string;
+}
+
+export interface WeekPost {
+  post_id: string;
+  name: string;
+  kind: string;
+  ratio: number;
+  /** views a day after posting */
+  views: number;
+  posted_at: string;
+  video_format: string | null;
+  hook_type: string | null;
+  hook_text: string | null;
+  music: boolean | null;
+}
+
+export interface WeekGroup {
+  key: string;
+  platform: Platform;
+  account_id: string | null;
+  label: string;
+  posted_7d: number;
+  planned_7d: number;
+  state: "low" | "on_track" | "high";
+  days_since_last: number | null;
+  /** posts of the week without numbers from 24 hours after posting */
+  unmeasured: number;
+  best: WeekPost | null;
+  worst: WeekPost | null;
+  baseline: { median_views: number; posts: number; few: boolean } | null;
+}
+
+export interface WeekCompared {
+  value: string;
+  posts: number;
+  median_ratio: number;
+  few: boolean;
+}
+
+export interface WeekAction {
+  id: string;
+  kind: string;
+  title: string;
+  why: string;
+  link: string;
+}
+
+export interface WeekReview {
+  since: string;
+  until: string;
+  target: { min: number; max: number };
+  groups: WeekGroup[];
+  formats: { video_format: WeekCompared | null; hook_type: WeekCompared | null };
+  questions: { unanswered: number; top: { comment_id: string; text: string; likes: number | null; post_id: string; post_name: string }[] };
+  samples: { sample_id: string; name: string; state: "due_soon" | "overdue"; post_by: string }[];
+  to_measure: number;
+  actions: WeekAction[];
+  /** what is thin or missing in the data */
+  notes: string[];
 }

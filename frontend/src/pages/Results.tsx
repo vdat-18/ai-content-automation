@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { DUB_API } from "../hooks/useDub";
 import { LIVE_API } from "../hooks/useLive";
-import { useLearnFromResults, useResultActions, useLedger } from "../hooks/useResults";
+import { useAccountActions, useLearnFromResults, useLedger, useResultActions } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
 import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
@@ -13,7 +13,7 @@ import { pilotApi } from "../services/pilotApi";
 import type { DubRecord } from "../types/dub";
 import type { LiveRecord } from "../types/live";
 import type { HookType, VideoFormat } from "../types/studio";
-import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
+import type { Account, ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 import { CommentsPanel } from "./results/CommentsPanel";
 
 const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"], ["live", "LIVE clip"]];
@@ -28,20 +28,21 @@ const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60
 const toIso = (local: string) => new Date(local).toISOString();
 const number = (value: number | null) => (value === null ? "–" : value.toLocaleString("en-US"));
 
-const EMPTY_POST = { source_kind: "video" as SourceKind, source_id: "", variant_id: "", platform: "tiktok" as Platform, post_url: "", posted_at: nowLocal(), hook_text: "", selling_angle: "", music: "", search_keyword: "", duration_seconds: "", video_format: "", hook_type: "" };
+const EMPTY_POST = { source_kind: "video" as SourceKind, source_id: "", variant_id: "", platform: "tiktok" as Platform, post_url: "", posted_at: nowLocal(), hook_text: "", selling_angle: "", music: "", search_keyword: "", duration_seconds: "", video_format: "", hook_type: "", account_id: "" };
 
 export function ResultsPage() {
-  const ledger = useLedger();
+  const [filter, setFilter] = useState("");
+  const ledger = useLedger(filter);
   const actions = useResultActions();
   if (ledger.isLoading) return <div className="page"><Skeleton /></div>;
   if (ledger.error || !ledger.data) return <div className="page"><ErrorNote error={ledger.error ?? new Error("No data")} /></div>;
-  const { posts, baselines, rules } = ledger.data;
+  const { posts, baselines, rules, accounts } = ledger.data;
   const flagged = posts.filter((post) => post.flag);
   return (
     <div className="page">
       <PageHead
         title="Results"
-        text="Where each video was posted and how it did. Each post is compared with your own usual result: the median views of your posts on the same platform, a day or more after posting."
+        text="Where each video was posted and how it did. Each post is compared with your own usual result: the median views of your posts on the same account (on the same platform while it has no account), a day or more after posting."
       />
       <div className="notice">
         <div>
@@ -50,15 +51,16 @@ export function ResultsPage() {
       </div>
       {Object.keys(baselines).length > 0 && (
         <div className="row">
-          {Object.entries(baselines).map(([platform, base]) => (
-            <span key={platform} className={`pill ${base.posts < rules.few_posts ? "pill-warn" : "pill-quiet"}`}>
-              {`${platform}: usual ${number(Math.round(base.median_views))} views (${base.posts} ${base.posts === 1 ? "post" : "posts"})`}
+          {Object.entries(baselines).map(([key, base]) => (
+            <span key={key} className={`pill ${base.posts < rules.few_posts ? "pill-warn" : "pill-quiet"}`}>
+              {`${base.label}: usual ${number(Math.round(base.median_views))} views (${base.posts} ${base.posts === 1 ? "post" : "posts"})`}
             </span>
           ))}
         </div>
       )}
       <ErrorNote error={actions.add.error ?? actions.remove.error ?? actions.measure.error ?? actions.forget.error} />
-      <AddPost add={actions.add} />
+      <AccountsCard accounts={accounts} />
+      <AddPost add={actions.add} accounts={accounts} />
       <ImportCsv run={actions.importCsv.mutate} busy={actions.importCsv.isPending} report={actions.importCsv.data} error={actions.importCsv.error} />
 
       {flagged.length > 0 && (
@@ -67,7 +69,7 @@ export function ResultsPage() {
           {flagged.map((post) => (
             <div key={post.post_id} className="notice notice-warn">
               <div>
-                <strong>{`${post.source_label} on ${post.platform}`}</strong>
+                <strong>{`${post.source_label} on ${post.account_label ?? post.platform}`}</strong>
                 {` · ${post.flag?.reason === "low" ? `${post.ratio}× your usual views` : "daily views keep falling"}. ${post.flag?.advice}`}
               </div>
             </div>
@@ -76,6 +78,17 @@ export function ResultsPage() {
       )}
 
       <WhatWins wins={ledger.data.wins} />
+
+      {accounts.length > 0 && (
+        <label className="field" style={{ maxWidth: 280 }}>
+          Show posts of
+          <select className="input" value={filter} onChange={(event) => setFilter(event.target.value)}>
+            <option value="">All accounts</option>
+            <option value="unassigned">No account</option>
+            {accounts.map((account) => <option key={account.account_id} value={account.account_id}>{`${account.label} (${account.platform})`}</option>)}
+          </select>
+        </label>
+      )}
 
       {posts.length ? (
         <section className="stack">
@@ -100,7 +113,69 @@ export function ResultsPage() {
   );
 }
 
-function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
+function AccountsCard({ accounts }: { accounts: Account[] }) {
+  const actions = useAccountActions();
+  const [form, setForm] = useState({ label: "", platform: "tiktok" as Platform, niche: "" });
+  const [editing, setEditing] = useState<{ id: string; label: string; niche: string } | null>(null);
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    actions.add.mutate({ ...form, label: form.label.trim() }, { onSuccess: () => setForm({ ...form, label: "", niche: "" }) });
+  };
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (editing) actions.change.mutate({ ...editing, label: editing.label.trim() }, { onSuccess: () => setEditing(null) });
+  };
+  return (
+    <details className="card" style={{ padding: 18 }} open={accounts.length === 0}>
+      <summary><strong>{`Accounts (${accounts.length})`}</strong></summary>
+      <div className="stack" style={{ marginTop: 12 }}>
+        <p className="small muted">An account is a profile you post from, such as @shop_a on TikTok. Each account gets its own usual views and its own 2-5 posts a week. Posts without an account are grouped by platform. Removing an account keeps its posts, now without an account. Post each video on one account only: the same video on two accounts is penalised.</p>
+        <ErrorNote error={actions.add.error ?? actions.change.error ?? actions.remove.error} />
+        {accounts.map((account) => (
+          <div key={account.account_id} className="row" style={{ justifyContent: "space-between" }}>
+            {editing?.id === account.account_id ? (
+              <form className="row" style={{ alignItems: "flex-end" }} onSubmit={save}>
+                <label className="field">Label<input className="input" required maxLength={60} value={editing.label} onChange={(event) => setEditing({ ...editing, label: event.target.value })} /></label>
+                <label className="field" style={{ flex: "2 1 220px" }}>Note<input className="input" maxLength={200} value={editing.niche} onChange={(event) => setEditing({ ...editing, niche: event.target.value })} /></label>
+                <button className="btn btn-sm btn-primary" type="submit" disabled={actions.change.isPending || !editing.label.trim()}>Save</button>
+                <button className="btn btn-sm" type="button" onClick={() => setEditing(null)}>Cancel</button>
+              </form>
+            ) : (
+              <>
+                <span><strong>{account.label}</strong>{` · ${account.platform}${account.niche ? ` · ${account.niche}` : ""}`}</span>
+                <span className="row">
+                  <button className="btn btn-sm" onClick={() => setEditing({ id: account.account_id, label: account.label, niche: account.niche })}>Edit</button>
+                  <button
+                    className="icon-button"
+                    aria-label={`Remove ${account.label}`}
+                    title="Remove account"
+                    disabled={actions.remove.isPending}
+                    onClick={() => {
+                      if (window.confirm(`Remove ${account.label}? Its posts stay, without an account.`)) actions.remove.mutate(account.account_id);
+                    }}
+                  ><Trash2 size={16} /></button>
+                </span>
+              </>
+            )}
+          </div>
+        ))}
+        <form className="row" style={{ alignItems: "flex-end" }} onSubmit={submit}>
+          <label className="field">Label<input className="input" required maxLength={60} placeholder="@shop_a" value={form.label} onChange={(event) => setForm({ ...form, label: event.target.value })} /></label>
+          <label className="field">
+            Platform
+            <select className="input" value={form.platform} onChange={(event) => setForm({ ...form, platform: event.target.value as Platform })}>
+              {PLATFORMS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </label>
+          <label className="field" style={{ flex: "2 1 220px" }}>Note (what it posts about)<input className="input" maxLength={200} value={form.niche} onChange={(event) => setForm({ ...form, niche: event.target.value })} /></label>
+          <button className="btn" type="submit" disabled={actions.add.isPending || !form.label.trim()}><Plus size={16} aria-hidden="true" />Add account</button>
+        </form>
+      </div>
+    </details>
+  );
+}
+
+function AddPost({ add, accounts }: { add: ReturnType<typeof useResultActions>["add"]; accounts: Account[] }) {
   const [form, setForm] = useState(EMPTY_POST);
   const set = (field: keyof typeof EMPTY_POST) => (event: { target: { value: string } }) => setForm({ ...form, [field]: event.target.value });
   const briefs = useBriefs();
@@ -131,6 +206,7 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
         source_id: form.source_id,
         ...((variantPath || form.source_kind === "live") && { variant_id: form.variant_id }),
         platform: form.platform,
+        ...(form.account_id && { account_id: form.account_id }),
         post_url: form.post_url.trim(),
         posted_at: toIso(form.posted_at),
         ...(form.hook_text.trim() && { hook_text: form.hook_text.trim() }),
@@ -184,8 +260,15 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
       <div className="row" style={{ alignItems: "flex-end" }}>
         <label className="field">
           Platform
-          <select className="input" value={form.platform} onChange={set("platform")}>
+          <select className="input" value={form.platform} onChange={(event) => setForm({ ...form, platform: event.target.value as Platform, account_id: "" })}>
             {PLATFORMS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          Account
+          <select className="input" value={form.account_id} onChange={set("account_id")}>
+            <option value="">No account</option>
+            {accounts.filter((account) => account.platform === form.platform).map((account) => <option key={account.account_id} value={account.account_id}>{account.label}</option>)}
           </select>
         </label>
         <label className="field" style={{ flex: "2 1 280px" }}>Post link<input className="input" type="url" required placeholder="https://www.tiktok.com/@you/video/..." value={form.post_url} onChange={set("post_url")} /></label>
@@ -321,7 +404,7 @@ function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
         {ratioPill}
       </div>
       <div className="row small">
-        <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.platform} post`}</a>
+        <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.account_label ?? post.platform} post`}</a>
         <span className="muted">{`Posted ${new Date(post.posted_at).toLocaleString()} · ${post.age_days} days ago`}</span>
         {post.hook_text && <span>{`Hook: ${post.hook_text}`}</span>}
         {post.selling_angle && <span className="muted">{`Angle: ${post.selling_angle}`}</span>}

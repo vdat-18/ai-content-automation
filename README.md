@@ -153,7 +153,8 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 - [docs/experiments.md](docs/experiments.md): plan a test of one thing (hook type, format, cover, music, keyword), link the posts and read an honest verdict; and turn patterns in your results into rules you approve.
 - [docs/trend-signals.md](docs/trend-signals.md): trend rows from FastMoss, Kalodata, TikTok Creative Center and Search Insights, and the opportunity score of a product.
 - [docs/keyword-and-comments.md](docs/keyword-and-comments.md): TikTok search suggestions as search keywords, and the questions and doubts under your own videos (reply videos, pinned comments).
-- [docs/today-board.md](docs/today-board.md): the Today page (what to do next: numbers to add, sample deadlines, videos ready to post, 2-5 posts a week) and the posting calendar.
+- [docs/daily-workflow.md](docs/daily-workflow.md): the daily loop that ties the tools together: pick a product, make, check, post, measure, learn.
+- [docs/today-board.md](docs/today-board.md): the Today page (what to do next: numbers to add, sample deadlines, videos ready to post, 2-5 posts a week per account), the posting calendar and the weekly review.
 - [docs/reference-corpus-and-content-plan.md](docs/reference-corpus-and-content-plan.md): the reference image library and the plan for several contents per product.
 - [frontend/DEVELOPMENT.md](frontend/DEVELOPMENT.md), [extension/README.md](extension/README.md)
 

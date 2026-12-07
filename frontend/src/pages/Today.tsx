@@ -2,9 +2,11 @@ import { CalendarCheck, CalendarPlus, Check, SkipForward, Trash2 } from "lucide-
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
+import { useAccounts } from "../hooks/useResults";
 import { useBoard, usePlanActions, usePlans } from "../hooks/useToday";
-import type { Platform } from "../types/results";
+import type { Account, Platform } from "../types/results";
 import type { Cadence, Plan, Todo, TodoKind, TodoSource } from "../types/today";
+import { WeekReview } from "./today/WeekReview";
 
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
 /** The groups of the to-do list, in the order they are shown. */
@@ -33,6 +35,7 @@ const time = (iso: string) => new Date(iso).toLocaleTimeString("en-GB", { hour: 
 export function TodayPage() {
   const board = useBoard();
   const plans = usePlans();
+  const accounts = useAccounts();
   const actions = usePlanActions();
   const [chosen, setChosen] = useState("");
   const calendar = useRef<HTMLElement>(null);
@@ -52,7 +55,7 @@ export function TodayPage() {
         text="What to do next, most urgent first: deadlines, numbers to add, videos ready to post. Nothing is posted for you: you post, then record it."
       />
       <div className="row">
-        {cadence.map((row) => <CadencePill key={row.platform} row={row} />)}
+        {cadence.map((row) => <CadencePill key={row.account_id ?? row.platform} row={row} />)}
       </div>
       <div className="notice">
         <div>{`Posting ${rules.weekly_min}-${rules.weekly_max} times a week per account gives more views per post than once a week, but more than ${rules.weekly_max} adds little. Post each video once, on one account, and put the silent version on another day than the main video.`}</div>
@@ -72,11 +75,13 @@ export function TodayPage() {
         <Empty icon={<CalendarCheck size={32} aria-hidden="true" />} title="Nothing to do right now" text="Make a video, or come back after your next post." />
       )}
 
+      <WeekReview />
+
       <section ref={calendar} className="stack" aria-labelledby="calendar">
         <h2 id="calendar">Posting calendar</h2>
         <p className="muted">Plan when you will post. It only reminds you here; paste the link of the post when you have made it.</p>
         <ErrorNote error={actions.add.error ?? actions.done.error ?? actions.skip.error ?? actions.remove.error} />
-        <PlanForm ready={ready} chosen={chosen} onChoose={setChosen} add={actions.add.mutate} busy={actions.add.isPending} />
+        <PlanForm ready={ready} accounts={accounts.data?.items ?? []} chosen={chosen} onChoose={setChosen} add={actions.add.mutate} busy={actions.add.isPending} />
         <Week plans={plans.data?.items ?? []} actions={actions} />
       </section>
     </div>
@@ -84,7 +89,8 @@ export function TodayPage() {
 }
 
 function CadencePill({ row }: { row: Cadence }) {
-  const name = PLATFORMS.find(([value]) => value === row.platform)?.[1] ?? row.platform;
+  const platform = PLATFORMS.find(([value]) => value === row.platform)?.[1] ?? row.platform;
+  const name = row.account_label ? `${row.account_label} (${platform})` : platform;
   const planned = row.planned_7d ? `, ${row.planned_7d} planned` : "";
   return <span className={`pill ${CADENCE_PILL[row.state]}`}>{`${name}: ${row.posted_7d} posted in 7 days${planned}`}</span>;
 }
@@ -102,19 +108,21 @@ function TodoCard({ item, onPlan }: { item: Todo; onPlan: (source: TodoSource) =
   );
 }
 
-function PlanForm({ ready, chosen, onChoose, add, busy }: {
+function PlanForm({ ready, accounts, chosen, onChoose, add, busy }: {
   ready: Todo[];
+  accounts: Account[];
   chosen: string;
   onChoose: (key: string) => void;
-  add: (body: { source_kind: TodoSource["source_kind"]; source_id: string; variant_id: string | null; platform: Platform; planned_at: string }) => void;
+  add: (body: { source_kind: TodoSource["source_kind"]; source_id: string; variant_id: string | null; platform: Platform; planned_at: string; account_id?: string }) => void;
   busy: boolean;
 }) {
   const [platform, setPlatform] = useState<Platform>("tiktok");
+  const [account, setAccount] = useState("");
   const [when, setWhen] = useState(tomorrowEvening());
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const item = ready.find((candidate) => sourceKey(candidate.source!) === chosen);
-    if (item?.source) add({ ...item.source, platform, planned_at: new Date(when).toISOString() });
+    if (item?.source) add({ ...item.source, platform, planned_at: new Date(when).toISOString(), ...(account && { account_id: account }) });
   };
   if (!ready.length) return <p className="muted small">Finished outputs that are not posted or planned will appear here to plan.</p>;
   return (
@@ -128,8 +136,15 @@ function PlanForm({ ready, chosen, onChoose, add, busy }: {
       </label>
       <label className="field">
         Platform
-        <select className="input" value={platform} onChange={(event) => setPlatform(event.target.value as Platform)}>
+        <select className="input" value={platform} onChange={(event) => { setPlatform(event.target.value as Platform); setAccount(""); }}>
           {PLATFORMS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </select>
+      </label>
+      <label className="field">
+        Account
+        <select className="input" value={account} onChange={(event) => setAccount(event.target.value)}>
+          <option value="">No account</option>
+          {accounts.filter((item) => item.platform === platform).map((item) => <option key={item.account_id} value={item.account_id}>{item.label}</option>)}
         </select>
       </label>
       <label className="field">Post at<input className="input" type="datetime-local" required value={when} onChange={(event) => setWhen(event.target.value)} /></label>
@@ -164,7 +179,7 @@ function PlanCard({ plan, actions }: { plan: Plan; actions: ReturnType<typeof us
   return (
     <article className="card stack" style={{ padding: 14, gap: 8, ...(!open && { opacity: 0.7 }) }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <span><strong>{time(plan.planned_at)}</strong>{` · ${plan.name} · ${plan.platform_name}`}</span>
+        <span><strong>{time(plan.planned_at)}</strong>{` · ${plan.name} · ${plan.account_label ? `${plan.account_label} (${plan.platform_name})` : plan.platform_name}`}</span>
         <span className={`pill ${plan.status === "done" ? "pill-ok" : plan.status === "skipped" ? "pill-quiet" : ""}`}>{plan.status === "planned" ? "Planned" : plan.status === "done" ? "Posted" : "Skipped"}</span>
       </div>
       {plan.warnings.length > 0 && (

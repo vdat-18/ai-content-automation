@@ -234,6 +234,23 @@ output_fingerprints = Table(
     schema="marketing",
 )
 
+# A social account the user posts from; posts and plans without one are "unassigned" and are
+# grouped by platform. Removing an account unassigns its posts.
+accounts = Table(
+    "accounts",
+    metadata,
+    Column("account_id", Text, primary_key=True),
+    Column("label", Text, nullable=False),
+    Column("platform", Text, nullable=False),
+    Column("niche", Text, nullable=False, server_default=sql_text("''")),
+    *_timestamps(),
+    UniqueConstraint("platform", "label"),
+    CheckConstraint(
+        "platform IN ('tiktok', 'facebook', 'instagram', 'youtube')", name="valid_platform"
+    ),
+    schema="marketing",
+)
+
 published_posts = Table(
     "published_posts",
     metadata,
@@ -256,6 +273,7 @@ published_posts = Table(
     # The brief's video format (review, hands_on...) and hook type; empty when unknown
     Column("video_format", Text, nullable=False, server_default=sql_text("''")),
     Column("hook_type", Text, nullable=False, server_default=sql_text("''")),
+    Column("account_id", Text, ForeignKey("marketing.accounts.account_id", ondelete="SET NULL")),
     *_timestamps(),
     UniqueConstraint("post_url"),
     CheckConstraint(
@@ -314,6 +332,7 @@ planned_posts = Table(
     Column("planned_at", DateTime(timezone=True), nullable=False),
     Column("status", Text, nullable=False, server_default=sql_text("'planned'")),
     Column("post_id", Text),
+    Column("account_id", Text, ForeignKey("marketing.accounts.account_id", ondelete="SET NULL")),
     *_timestamps(),
     CheckConstraint(
         "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub')",
@@ -695,6 +714,7 @@ __all__ = [
     "dub_projects",
     "live_projects",
     "product_samples",
+    "accounts",
     "published_posts",
     "post_metrics",
     "planned_posts",

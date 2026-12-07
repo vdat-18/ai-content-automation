@@ -178,8 +178,20 @@ def test_each_post_is_compared_with_the_median_of_its_platform_at_about_a_day() 
     ]
     result = analyse(posts, snapshots, NOW)
     assert result["baselines"] == {
-        "tiktok": {"median_views": 2000, "posts": 3},
-        "facebook": {"median_views": 10, "posts": 1},
+        "tiktok": {
+            "median_views": 2000,
+            "posts": 3,
+            "account_id": None,
+            "platform": "tiktok",
+            "label": "tiktok",
+        },
+        "facebook": {
+            "median_views": 10,
+            "posts": 1,
+            "account_id": None,
+            "platform": "facebook",
+            "label": "facebook",
+        },
     }
     by_id = {post["post_id"]: post for post in result["posts"]}
     assert [by_id[n]["ratio"] for n in "12345"] == [0.5, 1.0, 2.0, 1.0, None]

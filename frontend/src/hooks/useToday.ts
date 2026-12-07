@@ -1,11 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteJson, getJson, postJson } from "../services/http";
-import type { Board, NewPlan, Plan } from "../types/today";
+import type { Board, NewPlan, Plan, WeekReview } from "../types/today";
 
 export const TODAY_API = "/api/v1/today";
 
 export const useBoard = () =>
   useQuery({ queryKey: ["today"], queryFn: ({ signal }) => getJson<Board>(TODAY_API, signal) });
+
+export const useWeek = () =>
+  useQuery({ queryKey: ["week"], queryFn: ({ signal }) => getJson<WeekReview>(`${TODAY_API}/week`, signal) });
 
 export const usePlans = () =>
   useQuery({ queryKey: ["today-plans"], queryFn: ({ signal }) => getJson<{ items: Plan[] }>(`${TODAY_API}/plans`, signal) });
@@ -13,7 +16,7 @@ export const usePlans = () =>
 export function usePlanActions() {
   const client = useQueryClient();
   const refresh = () => {
-    for (const key of ["today", "today-plans", "results"]) void client.invalidateQueries({ queryKey: [key] });
+    for (const key of ["today", "today-plans", "results", "week"]) void client.invalidateQueries({ queryKey: [key] });
   };
   return {
     add: useMutation({ mutationFn: (body: NewPlan) => postJson<Plan>(`${TODAY_API}/plans`, body), onSuccess: refresh }),
