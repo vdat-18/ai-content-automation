@@ -303,6 +303,8 @@ function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
           <div className="row">
             <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
             <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>
+            <a className="btn" href={`${DUB_API}/${dubId}/subtitles.srt`}>Download subtitles (.srt)</a>
+            <a className="btn" href={`${DUB_API}/${dubId}/transcript.txt`}>Download transcript</a>
           </div>
           <OriginalityNote url={`${DUB_API}/${dubId}/originality`} version={String(record.own_seconds)} />
         </>

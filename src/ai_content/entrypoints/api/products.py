@@ -1318,6 +1318,62 @@ async def cover_image(
     )
 
 
+class CoverPick(BaseModel):
+    variant: str = Field(pattern=r"^[a-z]+$")
+
+
+@router.post("/{product_id}/covers")
+async def make_covers(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Make up to three cover variants from the approved scene images. No model call."""
+    try:
+        info = await service.make_covers(product_id, _media_root())
+    except (KeyframeUnavailable, StitchUnavailable) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if info is None:
+        raise HTTPException(status_code=404, detail="No brief for this product")
+    return info
+
+
+@router.get("/{product_id}/covers")
+async def get_covers(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    info = await service.covers(product_id, _media_root())
+    return info or {"variants": [], "picked": None}
+
+
+@router.put("/{product_id}/covers/pick")
+async def pick_cover(
+    product_id: str,
+    body: CoverPick,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Make a variant the cover of the video and the posting zip, and remember the choice."""
+    try:
+        info = await service.pick_cover(product_id, _media_root(), body.variant)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if info is None:
+        raise HTTPException(status_code=404, detail="Make the cover variants first")
+    return info
+
+
+@router.get("/{product_id}/covers/{variant}")
+async def cover_variant(
+    product_id: str,
+    variant: str = PathParam(pattern=r"^[a-z]+$"),
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> FileResponse:
+    path = await service.media(_media_root()).fetch(f"videos/{product_id}/covers/{variant}.jpg")
+    if path is None:
+        raise HTTPException(status_code=404, detail="No such cover variant")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/{product_id}/output")
 async def get_output(
     product_id: str,

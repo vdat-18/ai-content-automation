@@ -49,6 +49,7 @@ from .media_store import MediaStore, RemoteMedia
 from .originality import OutputDraft, stamp_of
 from .shortening import VoiceShortener
 from .speech import DEFAULT_VOICE, SpeechClient
+from .subtitles import dub_srt, dub_transcript
 from .word_timing import word_starts
 
 AI_LABEL_REMINDER = "Video này được lồng tiếng bằng AI. Hãy bật nhãn nội dung do AI tạo khi đăng."
@@ -482,10 +483,22 @@ class DubService:
             if cover is not None:
                 archive.write(cover, "cover.jpg")
             archive.writestr("caption.txt", text + "\n")
+            archive.writestr("subtitles.srt", self.subtitles(record))
+            archive.writestr("transcript.txt", self.transcript(record))
             archive.writestr("source.txt", source)
             steps = [*(package.get("checklist") or posting_checklist(dubbed=True)), *notes]
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
+
+    @staticmethod
+    def subtitles(record: dict[str, Any]) -> str:
+        """The Vietnamese lines as an SRT file, timed for the video to post (after your own part)."""
+        return dub_srt(record["segments"] or [], float(record["own_seconds"] or 0))
+
+    @staticmethod
+    def transcript(record: dict[str, Any]) -> str:
+        """The source and Vietnamese lines with their times and flagged words, for reading."""
+        return dub_transcript(record["segments"] or [], float(record["own_seconds"] or 0))
 
     async def remove(self, dub_id: str, media_root: Path) -> bool:
         if not await self._repository.delete(dub_id):

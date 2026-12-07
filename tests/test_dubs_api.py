@@ -229,8 +229,20 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
         "checklist.txt",
         "cover.jpg",
         "source.txt",
+        "subtitles.srt",
+        "transcript.txt",
         "video.mp4",
     ]
+    srt = archive.read("subtitles.srt").decode()
+    assert srt.startswith("1\n00:00:04,500 --> 00:00:06,000\n")  # 4 s own part + 0.5 s
+    assert "Xin chào các bạn" in srt and "Mua liền, TỐT NHẤT luôn" in srt
+    transcript = archive.read("transcript.txt").decode()
+    assert "Việt: Mua liền, TỐT NHẤT luôn\nCẢNH BÁO từ cấm: tốt nhất" in transcript
+    for name, kind in (("subtitles.srt", "x-subrip"), ("transcript.txt", "text/plain")):
+        download = client.get(f"/api/v1/dubs/{dub_id}/{name}")
+        assert download.status_code == 200 and kind in download.headers["content-type"]
+        assert download.content == archive.read(name)
+    assert client.get("/api/v1/dubs/nope/subtitles.srt").status_code == 404
     assert archive.read("checklist.txt").decode().startswith("[ ] ")
     assert "[ ] Kiểm tra trùng lặp: khác biệt" in archive.read("checklist.txt").decode()
     checked = client.get(f"/api/v1/dubs/{dub_id}/originality").json()

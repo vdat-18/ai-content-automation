@@ -405,6 +405,8 @@ def test_the_post_package_zip_has_the_clean_videos_and_the_text_for_each_platfor
     (folder / "video.mp4").write_bytes(b"with music")
     (folder / "video_no_music.mp4").write_bytes(b"no music")
     (folder / "video.json").write_text('{"music_track": {"title": "Loop"}}', encoding="utf-8")
+    srt = "1\n00:00:00,000 --> 00:00:01,000\nGiỏ đựng đồ\n"
+    (folder / "subtitles.srt").write_text(srt, encoding="utf-8")
     package = {
         "search_keyword": "giỏ đựng đồ",
         "captions": ["Giỏ đựng đồ gọn. Mở giỏ hàng"],
@@ -426,6 +428,7 @@ def test_the_post_package_zip_has_the_clean_videos_and_the_text_for_each_platfor
         assert archive.read("video.mp4") == b"with music"
         assert archive.read("video_no_music.mp4") == b"no music"
         assert "cover.jpg" not in archive.namelist()
+        assert archive.read("subtitles.srt").decode() == srt
         tiktok = archive.read("tiktok.txt").decode()
         assert "Từ khoá tìm kiếm: giỏ đựng đồ" in tiktok and "Giỏ đựng đồ gấp được nha." in tiktok
         assert archive.read("facebook.txt").decode() == "Giỏ đựng đồ gọn.\n\n#quangcao\n"

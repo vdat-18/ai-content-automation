@@ -335,6 +335,31 @@ vào chữ bìa và đầu mỗi caption (không tính vào giới hạn 6 chữ
 bước vào checklist: thêm video vào danh sách phát đó trên TikTok. Đổi thứ tự sau khi đã viết gói đăng
 bài thì viết lại gói đó để số phần đúng.
 
+### Phụ đề cho YouTube và Facebook (`subtitles.srt`)
+
+YouTube và Facebook lập chỉ mục phụ đề, nên lời đọc có trong phụ đề giúp video dễ được tìm thấy hơn.
+Khi dựng video (`build_video`), mỗi dòng chữ trên màn hình (cùng cách ngắt dòng với chữ chạy theo
+tiếng) được ghi vào `videos/<id>/subtitles.srt` với giờ thật của từng từ, lấy từ `word_starts` trong
+`voiceover.json` và cộng thêm thời điểm bắt đầu của cảnh trong video đã ghép. Chỉ ghi khi có giờ của
+từ: cảnh nào chưa đo giờ thì không có phụ đề (không đoán giờ), video im lặng không có file này. File
+nằm trong `<id>_post.zip`; trên YouTube Studio hoặc Facebook chọn "Tải phụ đề lên" (tiếng Việt).
+Định dạng giờ là `HH:MM:SS,mmm`; dấu `<` `>` và xuống dòng trong chữ bị bỏ để không phá khối phụ đề.
+
+### Bìa nhiều kiểu (`covers/`)
+
+Bìa hiện trong kết quả tìm kiếm và lưới trang cá nhân. Ở bước Hoàn tất, nút "Make cover options"
+(`POST /{id}/covers`) tạo tối đa 3 bìa từ ảnh cảnh đã duyệt, không gọi model nào: cảnh mở đầu (`hook`),
+cảnh `demo` và cảnh kết quả (`call_to_action`); vai trò nào thiếu thì lấy cảnh chưa dùng gần giữa kịch
+bản nhất, không bao giờ trùng cảnh. Mỗi bìa là ảnh 9:16 với chữ bìa của gói đăng bài in to, viền đen,
+nằm trong vùng an toàn (cách mép trên 480 px và mép dưới 670 px, ngoài vùng lưới 3:4 và nút TikTok), cụm
+từ tìm kiếm in nhỏ hơn, màu vàng, ngay dưới. Font là font phụ đề (`caption_font`).
+
+Chọn một bìa (`PUT /{id}/covers/pick`, `{"variant": "hook"}`) thì bìa đó thành `cover.jpg` của video và
+của gói đăng. Lựa chọn được ghi vào `videos/<id>/covers/covers.json` (`picked`, `picked_at`, và
+`shot_index` của từng kiểu) để bảng kết quả sau này so sánh theo kiểu bìa; không thêm cột nào trong
+cơ sở dữ liệu. Gói đăng chứa bìa đã chọn ở `cover.jpg` và cả ba kiểu ở `covers/`. Dựng lại video thì
+các kiểu bìa cũ bị xoá (chúng vẽ từ video cũ) và phải tạo lại.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model
