@@ -291,6 +291,28 @@ async def cover(dub_id: str, service: DubService = Depends(get_dub_service)):
     return await _file(service, dub_id, "cover.jpg", "image/jpeg")
 
 
+@router.get("/{dub_id}/subtitles.srt")
+async def subtitles(dub_id: str, service: DubService = Depends(get_dub_service)) -> Response:
+    """The Vietnamese lines as SubRip subtitles, as edited."""
+    record = await _existing(service, dub_id)
+    return _text_file(service.subtitles(record), f"{dub_id}.srt", "application/x-subrip")
+
+
+@router.get("/{dub_id}/transcript.txt")
+async def transcript(dub_id: str, service: DubService = Depends(get_dub_service)) -> Response:
+    """The source and Vietnamese lines with times and flagged words."""
+    record = await _existing(service, dub_id)
+    return _text_file(service.transcript(record), f"{dub_id}_transcript.txt", "text/plain")
+
+
+def _text_file(content: str, filename: str, kind: str) -> Response:
+    return Response(
+        content,
+        media_type=f"{kind}; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
 async def _originality(
     service: DubService, guard: OriginalityGuard, dub_id: str
 ) -> dict[str, Any] | None:

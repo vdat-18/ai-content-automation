@@ -39,9 +39,22 @@ and post it with the source credited. Page: **Dub video** in the dashboard. API:
    and replaced; dubbing again puts it first again. `GET /{id}/video` (without `download`) still
    plays the dub alone for checking.
 6. **Post.** `GET /{id}/package` is a zip with `video.mp4` (your part, then the dub), `cover.jpg`,
-   `caption.txt`, `source.txt` and `checklist.txt`. Nothing is posted for you. `flagged_pieces` lists
+   `caption.txt`, `subtitles.srt`, `transcript.txt`, `source.txt` and `checklist.txt`. Nothing is posted for you. `flagged_pieces` lists
    the lines to rewrite first; the checklist names the TikTok settings to switch on (AI-generated
    content, branded content).
+
+## Phụ đề và bản ghi lời (`subtitles.srt`, `transcript.txt`)
+
+Gói đăng (`GET /{id}/package`) có thêm hai file, và mỗi file tải riêng được:
+
+- `subtitles.srt` (`GET /{id}/subtitles.srt`): các câu tiếng Việt đúng như bạn đã sửa, mỗi câu trong
+  khoảng `start` đến `end` của nó, giờ dạng `HH:MM:SS,mmm`. Câu trống được bỏ. Giờ đã cộng thêm độ dài
+  phần của bạn (`own_seconds`) vì video đăng phát phần của bạn trước; chưa có phần đó thì giờ tính từ
+  đầu bản lồng tiếng. Tải lên YouTube hoặc Facebook làm phụ đề tiếng Việt (hai nơi này lập chỉ mục phụ
+  đề).
+- `transcript.txt` (`GET /{id}/transcript.txt`): để đọc và rà soát, mỗi đoạn gồm thời gian, câu gốc
+  (`Gốc:`), câu tiếng Việt (`Việt:`) và, nếu câu nói từ bị cấm trong `config/flagged_words.json`, dòng
+  `CẢNH BÁO từ cấm:` kèm các từ đó. Trang Dub có hai nút tải cạnh nút tải gói.
 
 ## Disclosure
 

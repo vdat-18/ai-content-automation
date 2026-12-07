@@ -6,6 +6,7 @@ import asyncio
 import json
 import os
 import re
+import shutil
 import tempfile
 import unicodedata
 import uuid
@@ -44,7 +45,7 @@ from .briefing import (
     reference_note,
     reference_search_text,
 )
-from .captions import spoken_cues
+from .captions import Cue, line_cues, spoken_cues
 from .carousel import MAX_SLIDES, MIN_SLIDES, render_slide
 from .clip_check import ClipChecker
 from .clips import (
@@ -67,6 +68,7 @@ from .clips import (
     video_seconds,
 )
 from .costs import cost_ledger
+from .covers import choose_shots, render_cover
 from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .embedding import ImageEmbedder, cosine, dhash, download_images, hamming
 from .hooks import HookWriter, usable_hooks
@@ -130,6 +132,7 @@ from .speech import (
     spoken_seconds,
 )
 from .stickers import render_stickers, sticker_lines, sticker_start, stickers_by_shot
+from .subtitles import srt_document
 from .text_embedding import TextEmbedder, TextEmbeddingError
 from .word_timing import MISREAD_BELOW, word_starts
 
@@ -284,6 +287,9 @@ def _replies_file(product_id: str) -> str:
 # The same video with the voice and sound effects but no background music, so the music can be
 # picked in TikTok, from its Commercial Music Library for a business account
 NO_MUSIC_VIDEO = "video_no_music.mp4"
+# Subtitles of the voice-over next to the video, and the cover variants with the one picked
+SUBTITLES_FILE = "subtitles.srt"
+COVERS_FOLDER = "covers"
 # The silent version in the posting zip, and the posting step that says when to post it
 SILENT_ZIP_NAME = "video_silent.mp4"
 SILENT_ZIP_NO_MUSIC = "video_silent_no_music.mp4"
@@ -2090,6 +2096,8 @@ class ProductCatalogService:
         font = caption_font()
         caption_width = caption_measure(font)
         scene_texts: list[str] = []
+        subtitle_cues: list[Cue] = []
+        shot_start = 0.0  # where the shot begins in the stitched video
         for index, shot in enumerate(shots):
             if keyframes.get(index, {}).get("status") != "approved":
                 continue
@@ -2126,6 +2134,16 @@ class ProductCatalogService:
                         caption_width,
                     )
                 )
+                subtitle_cues += [
+                    replace(line, start=line.start + shot_start, end=line.end + shot_start)
+                    for line in line_cues(
+                        str(shot.get("voiceover") or ""),
+                        heard.get(str(index), 0),
+                        word_times.get(str(index)) or (),
+                        caption_width,
+                    )
+                ]
+            shot_start += shot_seconds(duration)
             closer = (
                 zoom_windows(
                     str(shot.get("voiceover") or "").split(),
@@ -2185,6 +2203,12 @@ class ProductCatalogService:
         cover = f"{where}/cover.jpg"
         await cover_frame(store.path(relative), store.path(cover))
         await store.push(cover)
+        await store.remove_tree(f"{where}/{COVERS_FOLDER}")  # its variants showed the old video
+        subtitles = srt_document(subtitle_cues)  # empty without timed words, and for silent
+        if subtitles:
+            await store.write(f"{where}/{SUBTITLES_FILE}", subtitles.encode())
+        else:
+            await store.remove(f"{where}/{SUBTITLES_FILE}")
         await self._write_json(
             media_root,
             f"{where}/video.json",
@@ -2762,6 +2786,84 @@ class ProductCatalogService:
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
 
+    async def make_covers(self, product_id: str, media_root: Path) -> dict[str, Any] | None:
+        """Up to three cover variants from approved keyframes (the hook, the demo and the result),
+        each with the cover text and the search phrase of the posting package. It makes no model
+        call and picks none: see pick_cover. None without a brief."""
+        record = await self._repository.get_brief(product_id)
+        if record is None:
+            return None
+        brief = record["brief"]
+        package = brief.get("post_package") or {}
+        if not package.get("cover_text"):
+            raise KeyframeUnavailable(
+                "Write the caption and hashtags first: they have the cover text"
+            )
+        font = caption_font()
+        if font is None:
+            raise StitchUnavailable("No font that draws Vietnamese was found for the cover text")
+        shots = brief.get("shots") or []
+        approved = {
+            k["shot_index"]: k
+            for k in await self._repository.list_keyframes(product_id)
+            if k["status"] == "approved" and k.get("image_path") and k["shot_index"] < len(shots)
+        }
+        roles = [str(shot.get("role") or "") for shot in shots]
+        store = self.media(media_root)
+        folder = f"{video_folder(product_id)}/{COVERS_FOLDER}"
+        await store.remove_tree(folder)
+        variants = []
+        for name, index in choose_shots(roles, sorted(approved)):
+            image = await store.fetch(approved[index]["image_path"])
+            if image is None:
+                continue
+            relative = f"{folder}/{name}.jpg"
+            output = store.path(relative)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            await asyncio.to_thread(
+                render_cover,
+                image,
+                package["cover_text"],
+                package.get("search_keyword") or "",
+                font,
+                output,
+            )
+            await store.push(relative)
+            variants.append({"id": name, "shot_index": index})
+        if not variants:
+            raise KeyframeUnavailable("There are no approved scene images to make a cover from")
+        info = {"made_at": datetime.now(UTC).isoformat(), "variants": variants, "picked": None}
+        await self._write_json(media_root, f"{folder}/covers.json", info)
+        return info
+
+    async def covers(self, product_id: str, media_root: Path) -> dict[str, Any] | None:
+        """The cover variants made and the one picked, or None before they are made."""
+        return await self._read_json(
+            media_root, f"{video_folder(product_id)}/{COVERS_FOLDER}/covers.json"
+        )
+
+    async def pick_cover(
+        self, product_id: str, media_root: Path, variant: str
+    ) -> dict[str, Any] | None:
+        """Make a variant the video's cover.jpg and remember the choice beside the variants, so
+        the results can later be compared by the cover used. ValueError for an unknown variant."""
+        info = await self.covers(product_id, media_root)
+        if info is None:
+            return None
+        if variant not in {item["id"] for item in info["variants"]}:
+            raise ValueError(f"No cover variant named {variant}")
+        store = self.media(media_root)
+        folder = f"{video_folder(product_id)}/{COVERS_FOLDER}"
+        chosen = await store.fetch(f"{folder}/{variant}.jpg")
+        if chosen is None:
+            raise ValueError(f"The picture of cover variant {variant} is missing; make them again")
+        target = store.path(f"{video_folder(product_id)}/cover.jpg")
+        await asyncio.to_thread(shutil.copyfile, chosen, target)
+        await store.push(f"{video_folder(product_id)}/cover.jpg")
+        info = {**info, "picked": variant, "picked_at": datetime.now(UTC).isoformat()}
+        await self._write_json(media_root, f"{folder}/covers.json", info)
+        return info
+
     async def post_zip(
         self, product_id: str, media_root: Path, notes: tuple[str, ...] = ()
     ) -> bytes | None:
@@ -2774,7 +2876,10 @@ class ProductCatalogService:
         if not package or video is None:
             return None
         plain = await self.video_file(product_id, media_root, music=False)
-        cover = await self.media(media_root).fetch(f"{video_folder(product_id)}/cover.jpg")
+        store = self.media(media_root)
+        cover = await store.fetch(f"{video_folder(product_id)}/cover.jpg")
+        covers = await self.covers(product_id, media_root)
+        subtitles = await store.fetch(f"{video_folder(product_id)}/{SUBTITLES_FILE}")
         silent = await self.video_file(product_id, media_root, SILENT_VARIANT)
         silent_plain = await self.video_file(product_id, media_root, SILENT_VARIANT, music=False)
         silent_cover = await self.media(media_root).fetch(
@@ -2801,6 +2906,14 @@ class ProductCatalogService:
                 archive.write(plain, NO_MUSIC_VIDEO)
             if cover is not None:
                 archive.write(cover, "cover.jpg")
+            for item in (covers or {}).get("variants") or []:
+                other = await store.fetch(
+                    f"{video_folder(product_id)}/{COVERS_FOLDER}/{item['id']}.jpg"
+                )
+                if other is not None:
+                    archive.write(other, f"{COVERS_FOLDER}/{item['id']}.jpg")
+            if subtitles is not None:
+                archive.write(subtitles, SUBTITLES_FILE)
             if silent is not None:
                 archive.write(silent, SILENT_ZIP_NAME)
             if silent_plain is not None and silent_plain != silent:

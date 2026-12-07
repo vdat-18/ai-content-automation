@@ -7,6 +7,7 @@ import { API, useVideoInfo } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
 import { CommentReplies } from "./CommentReplies";
+import { CoverPicker } from "./CoverPicker";
 import { HookVariants } from "./HookVariants";
 import { SilentVersion } from "./SilentVersion";
 
@@ -114,6 +115,7 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
 
           <HookVariants productId={productId} />
 
+          <CoverPicker productId={productId} />
           <SilentVersion productId={productId} />
 
           <CommentReplies productId={productId} />

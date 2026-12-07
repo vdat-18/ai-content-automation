@@ -391,6 +391,36 @@ async def test_building_the_video_records_how_it_was_made(tmp_path) -> None:
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+async def test_timed_voice_over_words_become_subtitles_for_youtube_and_facebook(tmp_path) -> None:
+    service = await _service(tmp_path, _FakeVideo())
+    await service._repository.save_brief(
+        PRODUCT_ID, "", {"title": "b", "shots": [{**SHOTS[0], "voiceover": "Xin chào các bạn"}]},
+        "approved",
+    )  # fmt: skip
+    clip = tmp_path / "clips" / PRODUCT_ID / "shot_0.mp4"
+    clip.parent.mkdir(parents=True)
+    _make_clip(clip, "red", seconds=4, audio=False)
+    await service._repository.save_clip(
+        {
+            "product_id": PRODUCT_ID, "shot_index": 0, "status": "ready", "job_id": "j",
+            "job_model": "m", "video_path": f"clips/{PRODUCT_ID}/shot_0.mp4", "seconds": 5,
+            "attempts": 1, "error": None, "qa_problem": "",
+        }
+    )  # fmt: skip
+    folder = tmp_path / "videos" / PRODUCT_ID
+    timed = {"0": [0, 0.5, 1, 1.5]}
+    await service.note_voice(PRODUCT_ID, tmp_path, "Kim Oanh", {"0": 2.0}, words=timed)
+    await service.build_video(PRODUCT_ID, tmp_path)
+    assert (folder / "subtitles.srt").read_text(encoding="utf-8") == (
+        "1\n00:00:00,000 --> 00:00:02,000\nXin chào các bạn\n"
+    )
+
+    await service.note_voice(PRODUCT_ID, tmp_path, "Kim Oanh", {"0": 2.0})  # words not timed
+    await service.build_video(PRODUCT_ID, tmp_path)
+    assert not (folder / "subtitles.srt").exists()
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 async def test_the_video_is_also_kept_without_the_background_music(tmp_path, monkeypatch) -> None:
     library = tmp_path / "music"
     library.mkdir()

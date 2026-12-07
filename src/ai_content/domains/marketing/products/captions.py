@@ -54,15 +54,7 @@ def spoken_cues(
     words = text.split()
     if not words or speech_seconds <= 0:
         return []
-    if len(starts) == len(words):
-        edges = [0.0, *starts[1:]]
-        for i in range(1, len(edges)):
-            edges[i] = max(edges[i], edges[i - 1] + _MIN_WORD)
-        edges.append(max(speech_seconds, edges[-1] + _LAST_WORD))
-    else:
-        weights = [len(w) + (_PAUSE_WEIGHT if w[-1] in _PAUSE_MARKS else 0) for w in words]
-        unit = speech_seconds / sum(weights)
-        edges = [0.0, *accumulate(w * unit for w in weights)]
+    edges = _edges(words, speech_seconds, starts)
     cues: list[Cue] = []
     position = 0
     for size in _fit_lines(words, _line_sizes(words), measure):
@@ -71,6 +63,40 @@ def spoken_cues(
             cues.append(
                 Cue(edges[position + number], edges[position + number + 1], _styled(line, number))
             )
+        position += size
+    return cues
+
+
+def _edges(words: list[str], speech_seconds: float, starts: Sequence[float]) -> list[float]:
+    """Where each word starts and the last one ends, in seconds from the start of the shot."""
+    if len(starts) == len(words):
+        edges = [0.0, *starts[1:]]
+        for i in range(1, len(edges)):
+            edges[i] = max(edges[i], edges[i - 1] + _MIN_WORD)
+        edges.append(max(speech_seconds, edges[-1] + _LAST_WORD))
+        return edges
+    weights = [len(w) + (_PAUSE_WEIGHT if w[-1] in _PAUSE_MARKS else 0) for w in words]
+    unit = speech_seconds / sum(weights)
+    return [0.0, *accumulate(w * unit for w in weights)]
+
+
+def line_cues(
+    text: str,
+    speech_seconds: float,
+    starts: Sequence[float],
+    measure: Callable[[str], float] | None = None,
+) -> list[Cue]:
+    """One plain cue per caption line, timed by the word times `starts` (heard in the voice-over);
+    none when the words were not timed, so subtitles never show a guess."""
+    words = text.split()
+    if not words or speech_seconds <= 0 or len(starts) != len(words):
+        return []
+    edges = _edges(words, speech_seconds, starts)
+    cues: list[Cue] = []
+    position = 0
+    for size in _fit_lines(words, _line_sizes(words), measure):
+        line = " ".join(_display(w) for w in words[position : position + size])
+        cues.append(Cue(edges[position], edges[position + size], line))
         position += size
     return cues
 
