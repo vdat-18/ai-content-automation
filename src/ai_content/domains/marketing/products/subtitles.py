@@ -44,8 +44,9 @@ def dub_srt(segments: Sequence[Mapping[str, Any]], offset: float = 0.0) -> str:
 
 
 def _minutes(seconds: float) -> str:
-    minutes, rest = divmod(max(seconds, 0.0), 60)
-    return f"{int(minutes):02d}:{rest:04.1f}"
+    tenths = round(max(seconds, 0.0) * 10)  # whole tenths, so 59.96 s is 01:00.0, not 00:60.0
+    minutes, rest = divmod(tenths, 600)
+    return f"{minutes:02d}:{rest // 10:02d}.{rest % 10}"
 
 
 def dub_transcript(segments: Sequence[Mapping[str, Any]], offset: float = 0.0) -> str:

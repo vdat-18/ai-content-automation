@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+import unicodedata
 from pathlib import Path
 
 from .clips import _run, caption_font
@@ -36,7 +37,14 @@ def load_flagged_words(path: Path) -> tuple[str, ...]:
 
 def flagged(text: str, words: tuple[str, ...]) -> list[str]:
     """The listed words a text says, matched as whole words and ignoring case."""
-    return [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.IGNORECASE)]
+    # the same letter can be one character or a base letter plus a tone mark, depending on where
+    # the text was typed or pasted from
+    text = unicodedata.normalize("NFC", text)
+    return [
+        w
+        for w in words
+        if re.search(rf"(?<!\w){re.escape(unicodedata.normalize('NFC', w))}(?!\w)", text, re.I)
+    ]
 
 
 def ad_label_filter(font: Path) -> str:
