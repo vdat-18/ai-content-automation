@@ -1849,6 +1849,9 @@ class ProductCatalogService:
         package["search_problems"] = search_problems(record["brief"], package)
         package.update(cross_posts(record["brief"], package))
         package["cross_post_checklist"] = list(CROSS_POST_CHECKLIST)
+        words = flagged(package["share"], self._flagged_words)
+        if words:
+            package["flagged"].append({"where": "share message", "words": words})
         brief = {**record["brief"], "post_package": package}
         await self._repository.save_brief(product_id, record["user_idea"], brief, record["status"])
         await self._log(
@@ -2924,6 +2927,14 @@ class ProductCatalogService:
             archive.writestr("tiktok.txt", tiktok + "\n")
             if "facebook" in package:
                 archive.writestr("facebook.txt", package["facebook"]["caption"] + "\n")
+                if "shopee" in package:
+                    shopee = package["shopee"]["caption"]
+                    archive.writestr(
+                        "shopee.txt",
+                        f"{shopee}\n\nLink sản phẩm: {package.get('product_url') or ''}\n"
+                        "(gắn sản phẩm trong app Shopee, không dán link TikTok Shop)\n",
+                    )
+                    archive.writestr("share.txt", package["share"] + "\n")
                 youtube = package["youtube"]
                 archive.writestr(
                     "youtube.txt",

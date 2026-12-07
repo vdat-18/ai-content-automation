@@ -416,6 +416,9 @@ def test_the_post_package_zip_has_the_clean_videos_and_the_text_for_each_platfor
         "checklist": ["TikTok step"],
         "facebook": {"caption": "Giỏ đựng đồ gọn.\n\n#quangcao"},
         "youtube": {"title": "Giỏ đựng đồ", "description": "Mô tả"},
+        "shopee": {"caption": "Giỏ đựng đồ gọn.\n\n#quangcao"},
+        "share": "Xem video nhé",
+        "product_url": "https://shop/p/1",
         "cross_post_checklist": ["Cross step"],
     }
     asyncio.run(

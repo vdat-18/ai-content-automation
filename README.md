@@ -143,6 +143,8 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 
 ## Docs
 
+Index and reading order (Vietnamese): [docs/README.md](docs/README.md).
+
 - [docs/video-ads-pipeline.md](docs/video-ads-pipeline.md): original design of the image → clip → video flow.
 - [docs/dub-pipeline.md](docs/dub-pipeline.md): dubbing a video into Vietnamese, with the source credited.
 - [docs/live-clips.md](docs/live-clips.md): clips cut from your own LIVE recording, by the product you talk about.

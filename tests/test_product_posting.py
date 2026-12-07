@@ -1,3 +1,4 @@
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -5,6 +6,7 @@ from baml_py.baml_py import BamlClientError
 from tests.pgstore import product_repository
 
 from ai_content.domains.marketing.products.posting import (
+    CROSS_POST_CHECKLIST,
     PostingPackageError,
     PostingPackageWriter,
     cross_posts,
@@ -103,6 +105,27 @@ def test_cross_posts_drop_the_link_keep_five_hashtags_and_put_the_phrase_first()
     assert len(youtube["title"]) <= 100 and not youtube["title"].endswith(" ")
     assert "https://" not in caption
     assert cross_posts({}, package)["youtube"]["title"] == "Giỏ đựng đồ"
+
+
+def test_shopee_caption_is_short_with_five_hashtags_and_the_checklist_names_shopee() -> None:
+    package = {
+        "search_keyword": "giỏ đựng đồ",
+        "captions": ["Giỏ đựng đồ " + "rất gọn " * 60 + "xem ngay."],
+        "hashtags": ["#a", "#b", "#c", "#d", "#e", "#f"],
+    }
+    caption = cross_posts({}, package)["shopee"]["caption"]
+    assert len(caption) <= 150 and caption.endswith("#a #b #c #d #e")
+    assert any("Shopee" in step and "AI" in step for step in CROSS_POST_CHECKLIST)
+
+
+def test_share_message_has_a_call_to_action_the_disclosure_and_no_banned_words() -> None:
+    from ai_content.domains.marketing.products.disclosure import flagged, load_flagged_words
+
+    message = cross_posts({}, {"search_keyword": "giỏ đựng đồ", "captions": ["x"]})["share"]
+    assert "giỏ đựng đồ" in message and "[dán link video" in message
+    assert "quảng cáo" in message and "AI" in message
+    words = load_flagged_words(Path("config/flagged_words.json"))
+    assert flagged(message, words) == []
 
 
 async def test_writer_reports_model_errors() -> None:
