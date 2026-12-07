@@ -102,3 +102,40 @@ DELETE). Cặp (nền tảng, nhãn) là duy nhất; nền tảng của tài kho
 Bảng `marketing.published_posts` và `marketing.post_metrics` (migration `b3e8d1f6a9c4`). Xóa một bài thì
 xóa luôn các lần đo của nó. Bảng `marketing.accounts` và cột `account_id` (khóa ngoại, xóa tài khoản
 thì đặt rỗng) của hai bảng bài đăng nằm trong migration `b5c8e1a3d7f9`.
+
+## Chi phí và lợi nhuận
+
+Thẻ **Cost and return** của trang Results (`GET /api/v1/results/costs`) và các cột chi phí của mỗi bài
+(`cost` trong `GET /api/v1/results`) ghép **cái đã tốn** (sổ chi phí AI, `docs/video-ads-pipeline.md`)
+với **cái đã thu về** (số đo của bài). Code thường, không gọi mô hình, không đổi cách yêu cầu clip.
+
+- **Chi phí của một thứ được đăng** = số tiền ghi trong sổ chi phí cho `run_id` của nó: mã dự án (video,
+  biến thể hook, trả lời, bản im lặng, bài ảnh đều tính vào dự án chứa chúng) hoặc mã bản lồng tiếng.
+  Sổ chỉ ghi theo dự án, không tách từng đầu ra, nên **tiền của một dự án được chia đều cho các bài đã
+  đăng từ nó** (ví dụ video chính và bản im lặng, hoặc cùng một video đăng trên hai tài khoản). Tổng
+  "Spent" tính mỗi dự án một lần.
+- **Chỉ tính yêu cầu thành công có giá** trong `config/model_prices.json` (clip 999 đ, đọc giọng 20 đ).
+  Ảnh và văn bản AI chưa có giá, nên chi phí trên trang là mức **tối thiểu** ("at least"). Dự án chưa
+  có dòng nào trong sổ (làm trước khi có sổ, hoặc clip cắt từ LIVE, vì LIVE chưa ghi chi phí) hay chỉ có
+  yêu cầu chưa có giá là **chi phí chưa biết**: hiện "Cost unknown", **không bị tính thành 0 đ** và bị
+  loại khỏi mọi tổng và trung vị.
+- **Số đo** = lần đo mới nhất từ 24 giờ sau khi đăng trở đi; chưa có thì lần đo mới nhất, ghi rõ "đo
+  chưa đủ 24 giờ". Từ đó có: **chi phí mỗi 1.000 lượt xem**, **chi phí mỗi đơn** (khi có đơn),
+  **GMV trừ chi phí** (khi có GMV). GMV là doanh thu bán hàng chứ không phải hoa hồng của bạn, nên "GMV
+  trừ chi phí" chỉ là con số tham khảo.
+- Bảng "What wins" có thêm cột **Median cost per 1,000 views** (trung vị của các bài có chi phí biết
+  được trong nhóm; trống nếu không bài nào có), nhóm theo tài khoản cũng vậy.
+- Thẻ **Cost and return**: tổng đã chi cho thứ đã đăng, lượt xem, chi phí mỗi 1.000 lượt xem, **thứ đã
+  làm xong nhưng chưa đăng** (số đầu ra và tiền đã chi cho các dự án chưa đăng gì, theo cùng logic "sẵn
+  sàng đăng" của bảng Today), và bài rẻ nhất / đắt nhất theo 1.000 lượt xem.
+- **Lưu ý trung thực**: mẫu nhỏ (vài bài thì trung vị không nói lên gì), lượt xem không phải doanh số, và
+  chi phí **không gồm thời gian của bạn** cũng như các cuộc gọi chưa có giá.
+
+## Xuất CSV
+
+Nút **Download CSV** trên trang Results (`GET /api/v1/results/export.csv`, nhận `?account=` như trang)
+tải mọi bài: thời điểm đăng, nền tảng, tài khoản, thứ được đăng, link, các thuộc tính (hook, kiểu hook,
+kiểu video, góc bán, nhạc, từ khóa, độ dài), số đo mới nhất, tỷ số so với mức thường, chi phí, chi phí
+mỗi 1.000 lượt xem, chi phí mỗi đơn, GMV trừ chi phí. File là UTF-8 có BOM để Excel mở đúng tiếng
+Việt. Ô chữ bắt đầu bằng `=`, `+`, `-`, `@` (hoặc tab, xuống dòng) được thêm dấu `'` phía trước để
+Excel không chạy nó như công thức; ô số giữ nguyên là số.

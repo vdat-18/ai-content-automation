@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { deleteJson, getJson, patchJson, postJson } from "../services/http";
 import type {
   Account,
+  CostSummary,
   ImportReport,
   LearnReport,
   Ledger,
@@ -20,6 +21,9 @@ export const useLedger = (account = "") =>
     queryFn: ({ signal }) => getJson<Ledger>(account ? `${RESULTS_API}?account=${encodeURIComponent(account)}` : RESULTS_API, signal),
     placeholderData: keepPreviousData,
   });
+
+export const useCostSummary = () =>
+  useQuery({ queryKey: ["results", "costs"], queryFn: ({ signal }) => getJson<CostSummary>(`${RESULTS_API}/costs`, signal) });
 
 export const useAccounts = () =>
   useQuery({ queryKey: ["accounts"], queryFn: ({ signal }) => getJson<{ items: Account[] }>(`${RESULTS_API}/accounts`, signal) });

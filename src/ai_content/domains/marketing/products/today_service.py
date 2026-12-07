@@ -88,6 +88,10 @@ class TodayService:
             "rules": {"weekly_min": WEEKLY_MIN, "weekly_max": WEEKLY_MAX, "close_days": CLOSE.days},
         }
 
+    async def finished_outputs(self) -> list[dict[str, Any]]:
+        """Every made output of every project, posted or not."""
+        return await self._finished(await self._repository.projects())
+
     async def week(self) -> dict[str, Any]:
         """The review of the last 7 days: per account, with next actions."""
         projects = await self._repository.projects()

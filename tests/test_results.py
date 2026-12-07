@@ -29,6 +29,8 @@ from ai_content.entrypoints.api.results import router
 NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)
 API = "/api/v1/results"
 TIKTOK = "https://www.tiktok.com/@me/video/7445566778899001122"
+# analyse() without prices gives no cost
+NO_COST = {"median_cost_per_1k_views": None}
 
 
 # Reading numbers
@@ -253,10 +255,12 @@ def test_what_wins_groups_posts_by_attribute_and_warns_below_five_posts() -> Non
     snapshots = [_shot(post, 24, views[post["post_id"]]) for post in posts]
     wins = {row["attribute"]: row["rows"] for row in analyse(posts, snapshots, NOW)["wins"]}
     assert wins["music"] == [
-        {"value": "With music", "posts": 3, "median_ratio": 1.33, "few": True},
-        {"value": "No music", "posts": 4, "median_ratio": 0.67, "few": True},
+        {"value": "With music", "posts": 3, "median_ratio": 1.33, "few": True, **NO_COST},
+        {"value": "No music", "posts": 4, "median_ratio": 0.67, "few": True, **NO_COST},
     ]
-    assert wins["hook"] == [{"value": "Đừng mua", "posts": 5, "median_ratio": 1.0, "few": False}]
+    assert wins["hook"] == [
+        {"value": "Đừng mua", "posts": 5, "median_ratio": 1.0, "few": False, **NO_COST}
+    ]
     assert wins["length"][0]["value"] == "15 s or less"
     assert wins["search_keyword"][0]["value"] == "No keyword"
     assert wins["selling_angle"] == []

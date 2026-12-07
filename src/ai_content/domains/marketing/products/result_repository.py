@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ai_content.platform.database.schema import (
     accounts,
+    ai_usage_events,
     dub_projects,
     live_projects,
     post_metrics,
@@ -140,6 +141,25 @@ class PostgresResultRepository:
         )
         async with self._engine.connect() as connection:
             return [_plain(row, SNAPSHOT_COLUMNS) for row in (await connection.execute(statement))]
+
+    async def usage_by_source(self) -> list[dict[str, Any]]:
+        """Paid requests per project or dub (run), step, backend and outcome, from the usage
+        ledger."""
+        events = ai_usage_events.c
+        statement = (
+            select(
+                events.run_id,
+                events.operation,
+                events.backend,
+                events.status,
+                func.sum(events.request_count).label("requests"),
+            )
+            .where(events.workstream.in_(("product_ad", "video_dub")), events.run_id.is_not(None))
+            .group_by(events.run_id, events.operation, events.backend, events.status)
+        )
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(statement)).mappings().all()
+        return [{**row, "requests": int(row["requests"] or 0)} for row in rows]
 
     async def list_accounts(self) -> list[dict[str, Any]]:
         statement = select(*(accounts.c[n] for n in ACCOUNT_COLUMNS)).order_by(
