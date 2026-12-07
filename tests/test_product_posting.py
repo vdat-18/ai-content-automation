@@ -206,3 +206,5 @@ async def test_package_adds_the_search_text_and_the_text_for_other_platforms(tmp
     assert package["facebook"]["caption"].startswith("Giỏ đựng đồ gấp gọn.")
     assert package["youtube"]["title"] == "Giỏ đựng đồ"
     assert any("YouTube Shorts" in step for step in package["cross_post_checklist"])
+    assert any("Trial Reel" in step for step in package["cross_post_checklist"])
+    assert any("không có hoa hồng" in step for step in package["cross_post_checklist"])

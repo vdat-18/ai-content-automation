@@ -36,8 +36,14 @@ CROSS_POST_CHECKLIST = (
     "Tải file video gốc ở đây lên từng nền tảng; không đăng lại video tải về từ TikTok vì có logo "
     "TikTok, Facebook và Instagram ít phân phối video mang logo của nền tảng khác.",
     "Facebook và Instagram Reels: dùng caption cho Facebook, không dán link sản phẩm vào caption.",
-    "YouTube Shorts: đăng bản không có nhạc nền (video_no_music.mp4), vì nhạc có bản quyền làm "
-    "Shorts bị chặn.",
+    "YouTube Shorts và Facebook: đăng bản không có nhạc nền (video_no_music.mp4), vì nhạc có bản "
+    "quyền làm Shorts bị chặn; chọn nhạc ngay trong app nếu muốn có nhạc.",
+    "Instagram: đăng dạng Trial Reel (Thử nghiệm) để video hiện cho người chưa theo dõi trước; "
+    "đây là cách thử hook miễn phí trước khi đăng chính thức.",
+    "Mỗi video chỉ đăng một lần trên mỗi nền tảng và một tài khoản hoặc Trang; không đăng cùng "
+    "file lên nhiều Trang.",
+    "Link affiliate TikTok Shop không theo sang Reels hay Shorts: ở đó bạn được thêm view và người "
+    "theo dõi, không có hoa hồng.",
     "Bật nhãn AI trên mỗi nền tảng: “Nội dung do AI tạo” trên TikTok, “AI info” trên Facebook và "
     "Instagram, “Altered or synthetic content” trên YouTube.",
     "Gõ chữ bìa lên ảnh bìa và ghim bình luận ngay sau khi đăng, trên mọi nền tảng.",
