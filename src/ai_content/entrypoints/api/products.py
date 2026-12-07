@@ -802,10 +802,11 @@ async def run_log(
 async def video_info(
     product_id: str,
     service: ProductCatalogService = Depends(get_product_catalog_service),
-) -> dict[str, bool | str]:
+) -> dict[str, Any]:
     store = service.media(_media_root())
     return {
         "exists": await store.exists(f"videos/{product_id}/video.mp4"),
+        "music_track": await service.music_track(product_id, _media_root()),
         "voiceover": any(
             [
                 await store.exists(f"videos/{product_id}/voiceover.{ext}")
@@ -820,16 +821,17 @@ async def video_info(
 async def final_video(
     product_id: str,
     download: bool = False,
+    music: bool = True,  # false: the same video without the background music
     service: ProductCatalogService = Depends(get_product_catalog_service),
 ) -> FileResponse:
-    path = await service.media(_media_root()).fetch(f"videos/{product_id}/video.mp4")
+    path = await service.video_file(product_id, _media_root(), music=music)
     if path is None:
         raise HTTPException(status_code=404, detail="No stitched video yet")
     return FileResponse(
         path,
         media_type="video/mp4",
         headers={"Cache-Control": "no-cache"},
-        filename=f"{product_id}.mp4" if download else None,
+        filename=f"{product_id}{'' if music else '_no_music'}.mp4" if download else None,
     )
 
 
@@ -908,16 +910,17 @@ async def hook_video(
     product_id: str,
     hook_id: str = PathParam(pattern=r"^hook_\d+$"),
     download: bool = False,
+    music: bool = True,  # false: the same video without the background music
     service: ProductCatalogService = Depends(get_product_catalog_service),
 ) -> FileResponse:
-    path = await service.media(_media_root()).fetch(f"videos/{product_id}/{hook_id}/video.mp4")
+    path = await service.video_file(product_id, _media_root(), hook_id, music=music)
     if path is None:
         raise HTTPException(status_code=404, detail="This hook has no video yet")
     return FileResponse(
         path,
         media_type="video/mp4",
         headers={"Cache-Control": "no-cache"},
-        filename=f"{product_id}_{hook_id}.mp4" if download else None,
+        filename=f"{product_id}_{hook_id}{'' if music else '_no_music'}.mp4" if download else None,
     )
 
 
