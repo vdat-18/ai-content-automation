@@ -1170,6 +1170,24 @@ async def create_post_package(
     return package
 
 
+@router.get("/{product_id}/post-package.zip")
+async def post_package_zip(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> Response:
+    """The clean video, its cover and the text to post on TikTok, Facebook and YouTube."""
+    content = await service.post_zip(product_id, _media_root())
+    if content is None:
+        raise HTTPException(
+            status_code=404, detail="Stitch the video and write its caption and hashtags first"
+        )
+    return Response(
+        content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{product_id}_post.zip"'},
+    )
+
+
 class FeedbackRequest(BaseModel):
     text: str = Field(min_length=1)
     contributor: str = Field(default="user", min_length=1)

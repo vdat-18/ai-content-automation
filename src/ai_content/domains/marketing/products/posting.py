@@ -1,8 +1,13 @@
-"""Caption and hashtags that go with a finished video."""
+"""Caption and hashtags that go with a finished video, and the same text for other platforms.
+
+One buyer search phrase runs through the whole post: the brief puts it in the first shot, and the
+captions, the cover text and the pinned comment repeat it, so a search for it finds the video.
+"""
 
 from __future__ import annotations
 
 import json
+import re
 from typing import Any, Protocol
 
 from baml_py.baml_py import BamlError
@@ -12,8 +17,31 @@ from ai_content.domains.marketing.products.adapters.baml_client.async_client imp
 from ai_content.domains.marketing.products.adapters.baml_registry import build_client_registry
 from ai_content.domains.marketing.products.briefing import product_facts
 
-_BRIEF_KEYS = ("title", "scene", "selling_angle", "target_audience", "style", "colors", "shots")
+_BRIEF_KEYS = (
+    "title",
+    "scene",
+    "selling_angle",
+    "target_audience",
+    "search_keyword",
+    "style",
+    "colors",
+    "shots",
+)
 _SHOT_KEYS = ("role", "description", "on_screen_text", "voiceover")
+TIKTOK_HASHTAGS = 5
+_FACEBOOK_HASHTAGS = 5  # Facebook shows fewer posts with more hashtags
+_YOUTUBE_TITLE = 100  # the longest title YouTube takes
+_COVER_WORDS = 6
+CROSS_POST_CHECKLIST = (
+    "Tải file video gốc ở đây lên từng nền tảng; không đăng lại video tải về từ TikTok vì có logo "
+    "TikTok, Facebook và Instagram ít phân phối video mang logo của nền tảng khác.",
+    "Facebook và Instagram Reels: dùng caption cho Facebook, không dán link sản phẩm vào caption.",
+    "YouTube Shorts: đăng bản không có nhạc nền (video_no_music.mp4), vì nhạc có bản quyền làm "
+    "Shorts bị chặn.",
+    "Bật nhãn AI trên mỗi nền tảng: “Nội dung do AI tạo” trên TikTok, “AI info” trên Facebook và "
+    "Instagram, “Altered or synthetic content” trên YouTube.",
+    "Gõ chữ bìa lên ảnh bìa và ghim bình luận ngay sau khi đăng, trên mọi nền tảng.",
+)
 
 
 class PostingPackageError(RuntimeError):
@@ -36,6 +64,68 @@ def _brief_for_text(brief: dict[str, Any]) -> dict[str, Any]:
 
 def _hashtag(tag: str) -> str:
     return "#" + "".join(tag.split()).lstrip("#").lower()
+
+
+def _words(text: str) -> str:
+    return " ".join(text.casefold().split())
+
+
+def says(text: str, phrase: str) -> bool:
+    """Whether the text contains the phrase, ignoring case and spacing."""
+    return bool(phrase.strip()) and _words(phrase) in _words(text)
+
+
+def first_sentence(text: str) -> str:
+    return re.split(r"(?<=[.!?…])\s|\n", text.strip(), maxsplit=1)[0]
+
+
+def search_problems(brief: dict[str, Any], package: dict[str, Any]) -> list[str]:
+    """Where the post does not repeat its search phrase, or the cover text is too long."""
+    keyword = package.get("search_keyword") or ""
+    if not keyword:
+        return ["There is no search phrase"]
+    problems = []
+    first = (brief.get("shots") or [{}])[0]
+    if not says(f"{first.get('on_screen_text') or ''} {first.get('voiceover') or ''}", keyword):
+        problems.append("Shot 1 does not say the search phrase")
+    for index, caption in enumerate(package.get("captions") or []):
+        if not says(first_sentence(caption), keyword):
+            problems.append(f"The first sentence of caption {index + 1} lacks the search phrase")
+    cover = package.get("cover_text") or ""
+    if not says(cover, keyword):
+        problems.append("The cover text lacks the search phrase")
+    if len(cover.split()) > _COVER_WORDS:
+        problems.append(f"The cover text is longer than {_COVER_WORDS} words")
+    if not says(package.get("pinned_comment") or "", keyword):
+        problems.append("The pinned comment lacks the search phrase")
+    return problems
+
+
+def _cut(text: str, limit: int) -> str:
+    """The text cut at a word so it fits the limit."""
+    if len(text) <= limit:
+        return text
+    return text[: limit + 1].rsplit(" ", 1)[0].rstrip(" ,;:–-")
+
+
+def cross_posts(brief: dict[str, Any], package: dict[str, Any]) -> dict[str, Any]:
+    """The text for Facebook or Instagram Reels and for YouTube Shorts, from the TikTok text.
+
+    Neither has the product link: Facebook shows fewer posts with a link in the caption, and the
+    TikTok Shop link does not sell on YouTube.
+    """
+    keyword = package.get("search_keyword") or ""
+    captions = package.get("captions") or [""]
+    caption = next((c for c in captions if says(first_sentence(c), keyword)), captions[0])
+    text = f"{caption}\n\n{' '.join(package.get('hashtags', [])[:_FACEBOOK_HASHTAGS])}".strip()
+    title = keyword[:1].upper() + keyword[1:]
+    angle = str(brief.get("selling_angle") or "").strip().rstrip(".!")
+    if angle and not says(angle, keyword):
+        title = f"{title} – {angle}" if title else angle
+    return {
+        "facebook": {"caption": text},
+        "youtube": {"title": _cut(title, _YOUTUBE_TITLE), "description": text},
+    }
 
 
 class PostingPackageWriter:
@@ -66,7 +156,11 @@ class PostingPackageWriter:
             raise PostingPackageError(str(error)) from error
         hashtags = list(dict.fromkeys(_hashtag(tag) for tag in draft.hashtags if tag.strip()))
         return {
+            # the brief's phrase is already in its first shot; an older brief has none
+            "search_keyword": str(brief.get("search_keyword") or draft.search_keyword).strip(),
             "captions": [caption.strip() for caption in draft.captions if caption.strip()],
             "hashtags": hashtags,
+            "cover_text": draft.cover_text.strip(),
+            "pinned_comment": draft.pinned_comment.strip(),
             "product_url": product.get("url") or "",
         }

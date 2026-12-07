@@ -14,7 +14,22 @@ export type BatchResult = { product_id: string; status: "queued" | "skipped"; me
 export type CostStep = { backend: string; requests: number; failed: number; vnd: number | null };
 export type CostLedger = { product_id: string; title: string | null; finished: boolean; steps: Record<string, CostStep>; vnd: number; unpriced_requests: number; remade: Record<string, number> };
 export type HookOption = { id: string; angle: string; text: string; built: boolean };
-export type PostPackage = { captions: string[]; hashtags: string[]; product_url: string; ai_label_reminder?: string; flagged?: { where: string; words: string[] }[]; checklist?: string[] };
+export type PostPackage = {
+  captions: string[];
+  hashtags: string[];
+  product_url: string;
+  ai_label_reminder?: string;
+  flagged?: { where: string; words: string[] }[];
+  checklist?: string[];
+  // written since the search phrase was added; an older package has none of these
+  search_keyword?: string;
+  cover_text?: string;
+  pinned_comment?: string;
+  search_problems?: string[];
+  facebook?: { caption: string };
+  youtube?: { title: string; description: string };
+  cross_post_checklist?: string[];
+};
 export type Brief = {
   title: string;
   script?: string;

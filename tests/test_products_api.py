@@ -1,5 +1,6 @@
 import asyncio
 import json
+import zipfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from io import BytesIO
@@ -392,6 +393,44 @@ def test_post_package_and_download(tmp_path: Path, client: TestClient) -> None:
     assert download.content == b"final"
     assert PRODUCT_ID in download.headers["content-disposition"]
     assert "content-disposition" not in client.get(f"{base}/video").headers
+
+
+def test_the_post_package_zip_has_the_clean_videos_and_the_text_for_each_platform(
+    tmp_path: Path, client: TestClient, repository: PostgresProductRepository
+) -> None:
+    base = f"/api/v1/products/{PRODUCT_ID}"
+    assert client.get(f"{base}/post-package.zip").status_code == 404
+    folder = tmp_path / "media" / "videos" / PRODUCT_ID
+    folder.mkdir(parents=True)
+    (folder / "video.mp4").write_bytes(b"with music")
+    (folder / "video_no_music.mp4").write_bytes(b"no music")
+    (folder / "video.json").write_text('{"music_track": {"title": "Loop"}}', encoding="utf-8")
+    package = {
+        "search_keyword": "giỏ đựng đồ",
+        "captions": ["Giỏ đựng đồ gọn. Mở giỏ hàng"],
+        "hashtags": ["#quangcao", "#giỏđựngđồ"],
+        "cover_text": "Giỏ đựng đồ gọn",
+        "pinned_comment": "Giỏ đựng đồ gấp được nha.",
+        "checklist": ["TikTok step"],
+        "facebook": {"caption": "Giỏ đựng đồ gọn.\n\n#quangcao"},
+        "youtube": {"title": "Giỏ đựng đồ", "description": "Mô tả"},
+        "cross_post_checklist": ["Cross step"],
+    }
+    asyncio.run(
+        repository.save_brief(PRODUCT_ID, "", {"title": "T", "post_package": package}, "approved")
+    )
+
+    response = client.get(f"{base}/post-package.zip")
+    assert f"{PRODUCT_ID}_post.zip" in response.headers["content-disposition"]
+    with zipfile.ZipFile(BytesIO(response.content)) as archive:
+        assert archive.read("video.mp4") == b"with music"
+        assert archive.read("video_no_music.mp4") == b"no music"
+        assert "cover.jpg" not in archive.namelist()
+        tiktok = archive.read("tiktok.txt").decode()
+        assert "Từ khoá tìm kiếm: giỏ đựng đồ" in tiktok and "Giỏ đựng đồ gấp được nha." in tiktok
+        assert archive.read("facebook.txt").decode() == "Giỏ đựng đồ gọn.\n\n#quangcao\n"
+        assert archive.read("youtube.txt").decode().startswith("Tiêu đề:\nGiỏ đựng đồ\n")
+        assert archive.read("checklist.txt").decode() == "[ ] TikTok step\n[ ] Cross step\n"
 
 
 def test_video_info_reports_whether_a_stitched_video_exists(

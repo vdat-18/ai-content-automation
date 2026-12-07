@@ -309,7 +309,7 @@ class ContentBriefAst:
     def __init__(self, tb: type_builder.TypeBuilder):
         _tb = tb._tb # type: ignore (we know how to use this private attribute)
         self._bldr = _tb.class_("ContentBrief")
-        self._properties: typing.Set[str] = set([  "title",  "script",  "product_photo_numbers",  "scene",  "product_placement",  "product_variant",  "product_size",  "selling_angle",  "target_audience",  "style",  "colors",  "skin_sensitive",  "shots",  ])
+        self._properties: typing.Set[str] = set([  "title",  "script",  "product_photo_numbers",  "scene",  "product_placement",  "product_variant",  "product_size",  "selling_angle",  "target_audience",  "search_keyword",  "style",  "colors",  "skin_sensitive",  "shots",  ])
         self._props = ContentBriefProperties(self._bldr, self._properties)
 
     def type(self) -> baml_py.FieldType:
@@ -372,6 +372,10 @@ class ContentBriefProperties:
     @property
     def target_audience(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("target_audience"))
+    
+    @property
+    def search_keyword(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("search_keyword"))
     
     @property
     def style(self) -> type_builder.ClassPropertyViewer:
@@ -740,7 +744,7 @@ class PostingPackageAst:
     def __init__(self, tb: type_builder.TypeBuilder):
         _tb = tb._tb # type: ignore (we know how to use this private attribute)
         self._bldr = _tb.class_("PostingPackage")
-        self._properties: typing.Set[str] = set([  "captions",  "hashtags",  ])
+        self._properties: typing.Set[str] = set([  "search_keyword",  "captions",  "hashtags",  "cover_text",  "pinned_comment",  ])
         self._props = PostingPackageProperties(self._bldr, self._properties)
 
     def type(self) -> baml_py.FieldType:
@@ -769,12 +773,24 @@ class PostingPackageProperties:
     
     
     @property
+    def search_keyword(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("search_keyword"))
+    
+    @property
     def captions(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("captions"))
     
     @property
     def hashtags(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("hashtags"))
+    
+    @property
+    def cover_text(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("cover_text"))
+    
+    @property
+    def pinned_comment(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("pinned_comment"))
     
     
 

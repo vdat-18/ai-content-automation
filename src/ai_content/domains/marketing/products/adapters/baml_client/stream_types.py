@@ -53,6 +53,7 @@ class ContentBrief(BaseModel):
     product_size: typing.Optional[str] = Field(default=None, description='The real size in English, worked out from the title, attributes and photos, so the scale against a person and the room is clear (for example \'about 40 x 40 x 60 cm, knee height on a standing adult\')')
     selling_angle: typing.Optional[str] = Field(default=None, description='The single strongest reason to buy, in Vietnamese')
     target_audience: typing.Optional[str] = Field(default=None, description='Who buys it and why, in Vietnamese')
+    search_keyword: typing.Optional[str] = Field(default=None, description='The Vietnamese phrase of 2 to 5 words a shopper would type in TikTok search to find this product, lowercase, for example \'máy hút bụi mini cầm tay\'')
     style: typing.List[str] = Field(description='Up to 4 short words')
     colors: typing.List[str] = Field(description='Up to 4 color names')
     skin_sensitive: typing.Optional[bool] = Field(default=None, description='True for skincare, cosmetics, acne or hair treatment and health products, whose result a shopper judges on the skin or body; false otherwise')
@@ -91,8 +92,11 @@ class LabeledReference(BaseModel):
     note: typing.Optional[str] = None
 
 class PostingPackage(BaseModel):
+    search_keyword: typing.Optional[str] = None
     captions: typing.List[str]
     hashtags: typing.List[str]
+    cover_text: typing.Optional[str] = None
+    pinned_comment: typing.Optional[str] = None
 
 class ReferenceCandidate(BaseModel):
     label: typing.Optional[str] = None

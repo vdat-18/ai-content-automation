@@ -23,6 +23,7 @@ class ContentBrief {
   product_size string @description("The real size in English, worked out from the title, attributes and photos, so the scale against a person and the room is clear (for example 'about 40 x 40 x 60 cm, knee height on a standing adult')")
   selling_angle string @description("The single strongest reason to buy, in Vietnamese")
   target_audience string @description("Who buys it and why, in Vietnamese")
+  search_keyword string @description("The Vietnamese phrase of 2 to 5 words a shopper would type in TikTok search to find this product, lowercase, for example 'máy hút bụi mini cầm tay'")
   style string[] @description("Up to 4 short words")
   colors string[] @description("Up to 4 color names")
   skin_sensitive bool @description("True for skincare, cosmetics, acne or hair treatment and health products, whose result a shopper judges on the skin or body; false otherwise")
@@ -136,6 +137,13 @@ function DraftContentBrief(
 
     Facts: take the product's real color, shape and details from the product photos, never from the
     references. Every claim, number and price comes from the product facts and photos.
+
+    Search: search_keyword is the one phrase a Vietnamese shopper would type in TikTok search to
+    find this product: 2 to 5 everyday words naming the product type and, when it fits, the
+    need or the buyer from the product facts (for example "máy hút bụi mini cầm tay" or "kem
+    chống nắng da dầu"), never a brand slogan, a claim or a word not grounded in the product
+    facts. The first shot says it word for word in its on_screen_text or its voiceover (better
+    both), so TikTok can match the video to that search.
 
     Voice: write on_screen_text and voiceover in everyday Vietnamese shoppers use. Each voiceover
     says one concrete thing the product does or one fact the buyer cares about, and never talks

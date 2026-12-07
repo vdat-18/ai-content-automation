@@ -92,7 +92,13 @@ from .parsing import (
     parse_feed_payload,
     parse_product_page,
 )
-from .posting import PostingPackageWriter
+from .posting import (
+    CROSS_POST_CHECKLIST,
+    TIKTOK_HASHTAGS,
+    PostingPackageWriter,
+    cross_posts,
+    search_problems,
+)
 from .projects import next_stage, product_of
 from .reference_ad import AdAnalyzer, ReferenceAdUnavailable
 from .reference_picker import ReferencePickerError, ShotReferencePicker
@@ -187,6 +193,7 @@ BRIEF_FIELDS = (
     "product_size",
     "selling_angle",
     "target_audience",
+    "search_keyword",
     "style",
     "colors",
     "shots",
@@ -1709,18 +1716,23 @@ class ProductCatalogService:
         )
         await self._log(product_id, "clip", "started", f"Video job started ({delivery})", index)
 
-    def _flagged_text(self, brief: dict[str, Any], captions: list[str]) -> list[dict[str, Any]]:
-        """Where the script or the captions say a word TikTok does not allow, and which words."""
+    def _flagged_text(self, brief: dict[str, Any], package: dict[str, Any]) -> list[dict[str, Any]]:
+        """Where the script or the post says a word TikTok does not allow, and which words."""
         found = []
         for index, shot in enumerate(brief.get("shots") or []):
             for field in ("voiceover", "on_screen_text"):
                 words = flagged(str(shot.get(field) or ""), self._flagged_words)
                 if words:
                     found.append({"where": f"shot {index + 1} {field}", "words": words})
-        for index, caption in enumerate(captions):
-            words = flagged(caption, self._flagged_words)
+        texts = [(f"caption {i + 1}", caption) for i, caption in enumerate(package["captions"])]
+        texts += [
+            ("cover text", package["cover_text"]),
+            ("pinned comment", package["pinned_comment"]),
+        ]
+        for where, text in texts:
+            words = flagged(text, self._flagged_words)
             if words:
-                found.append({"where": f"caption {index + 1}", "words": words})
+                found.append({"where": where, "words": words})
         return found
 
     async def create_post_package(self, product_id: str) -> dict[str, Any] | None:
@@ -1733,11 +1745,14 @@ class ProductCatalogService:
             raise KeyframeUnavailable("LLM is not configured (AIC_SCREENING_API_KEY)")
         package = await self._poster.write(detail, record["brief"])
         package["ai_label_reminder"] = AI_LABEL_REMINDER
-        package["hashtags"] = with_ad_hashtag(package["hashtags"])
-        package["flagged"] = self._flagged_text(record["brief"], package["captions"])
+        package["hashtags"] = with_ad_hashtag(package["hashtags"])[:TIKTOK_HASHTAGS]
+        package["flagged"] = self._flagged_text(record["brief"], package)
         package["checklist"] = posting_checklist(
             flagged=[word for item in package["flagged"] for word in item["words"]]
         )
+        package["search_problems"] = search_problems(record["brief"], package)
+        package.update(cross_posts(record["brief"], package))
+        package["cross_post_checklist"] = list(CROSS_POST_CHECKLIST)
         brief = {**record["brief"], "post_package": package}
         await self._repository.save_brief(product_id, record["user_idea"], brief, record["status"])
         await self._log(
@@ -2607,6 +2622,43 @@ class ProductCatalogService:
                     return None
                 archive.write(slide, f"{number:02d}.jpg")
             archive.writestr("caption.txt", text)
+            archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
+        return buffer.getvalue()
+
+    async def post_zip(self, product_id: str, media_root: Path) -> bytes | None:
+        """The clean video with and without music, its cover and the text for TikTok, Facebook
+        or Instagram and YouTube in one zip; None before the video and its posting package."""
+        record = await self._repository.get_brief(product_id)
+        package = ((record or {}).get("brief") or {}).get("post_package")
+        video = await self.video_file(product_id, media_root)
+        if not package or video is None:
+            return None
+        plain = await self.video_file(product_id, media_root, music=False)
+        cover = await self.media(media_root).fetch(f"{video_folder(product_id)}/cover.jpg")
+        tiktok = "\n\n---\n\n".join(package["captions"]) + "\n\n" + " ".join(package["hashtags"])
+        if package.get("search_keyword"):
+            tiktok = (
+                f"Từ khoá tìm kiếm: {package['search_keyword']}\n"
+                f"Chữ bìa: {package['cover_text']}\n\n{tiktok}\n\n"
+                f"Bình luận ghim:\n{package['pinned_comment']}"
+            )
+        steps = list(package.get("checklist") or posting_checklist())
+        steps += package.get("cross_post_checklist") or []
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(video, "video.mp4")
+            if plain is not None and plain != video:
+                archive.write(plain, NO_MUSIC_VIDEO)
+            if cover is not None:
+                archive.write(cover, "cover.jpg")
+            archive.writestr("tiktok.txt", tiktok + "\n")
+            if "facebook" in package:
+                archive.writestr("facebook.txt", package["facebook"]["caption"] + "\n")
+                youtube = package["youtube"]
+                archive.writestr(
+                    "youtube.txt",
+                    f"Tiêu đề:\n{youtube['title']}\n\nMô tả:\n{youtube['description']}\n",
+                )
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
 
