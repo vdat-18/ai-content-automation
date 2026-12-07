@@ -46,6 +46,18 @@ trên bất kỳ nền tảng nào) và không gợi ý đăng trên nhiều tà
 những ngày khác nhau (xem cảnh báo bên dưới). Video lồng tiếng không nằm trong danh sách "Ready to post"
 vì có gói đăng riêng, nhưng vẫn có thể lên lịch qua API và vẫn được nhắc đo số liệu.
 
+## Dòng tóm tắt hôm nay
+
+Đầu trang Today có một dòng: **đã đăng** (bài đã ghi trong sổ kết quả có giờ đăng là hôm nay), **trong lịch** (kế hoạch chưa xong mà giờ đăng còn ở phía trước trong hôm nay) và **bỏ lỡ** (kế hoạch chưa xong mà giờ đăng đã qua; hết bỏ lỡ khi bạn đánh dấu xong, bỏ qua, xóa hoặc dời giờ). "Hôm nay" tính theo ngày Việt Nam (`samples.vietnam_today`). API: trường `summary` của `GET /api/v1/today`.
+
+## "Fix first" trên từng bài sẵn sàng đăng
+
+Mỗi việc trong "Ready to post" (tối đa 8) có một huy hiệu nhỏ: số mục lỗi và cảnh báo của bộ kiểm tra `docs/preflight.md` và vấn đề đầu tiên (lỗi trước cảnh báo), hoặc "Ready" khi mọi mục đạt. Bảng dùng lại đúng hàm kiểm tra của trang Studio, chỉ đọc dữ liệu đã lưu (không gọi mô hình, không giải mã video, không bộ nhớ đệm mới); dấu vân tay của bộ kiểm tra trùng lặp đọc một lần cho cả bảng. Video lồng tiếng và clip LIVE chưa có huy hiệu (bộ kiểm tra của chúng nằm ở trang riêng hoặc chưa có). API: trường `preflight` (`verdict`, `fail`, `warn`, `first_problem`) của mỗi việc loại `post`.
+
+## Mục tiêu mỗi ngày
+
+Ô chọn **Posts per day per account** (1-5, mặc định 1) nằm trên danh sách việc; lưu bằng `PUT /api/v1/today/target` (`posts_per_day`) trong bảng nhỏ `marketing.trend_settings` (dòng `today`), không cần migration. Khi một tài khoản (hoặc nền tảng với bài chưa gán) có từ hôm nay trở đi nhiều bài đã đăng cộng bài trong lịch hơn mục tiêu, bảng hiện cảnh báo (không chặn), vì 2-5 video mỗi tuần mỗi tài khoản là mức lành mạnh. API: trường `daily` (`target`, `min`, `max`, `busy`).
+
 ## Lịch đăng
 
 Chọn một thứ đã làm xong, nền tảng và giờ: "tôi sẽ đăng cái này, trên nền tảng này, vào giờ này". Bảng
@@ -56,6 +68,7 @@ nền tảng, giờ, trạng thái `planned`, `done` hoặc `skipped`.
 - **Đã đăng** (nút "I posted it"): dán link bài; hệ thống tạo dòng `published_posts` qua đúng đoạn mã của sổ
   kết quả (cùng kiểm tra: link không trùng, thứ đăng phải tồn tại), giờ đăng là lúc bấm, và nối dòng đó
   vào kế hoạch. Link đã có trong sổ thì báo lỗi và kế hoạch vẫn giữ nguyên.
+- **Sửa** (nút "Edit" trên kế hoạch chưa xong): đổi giờ (ô ngày giờ), nền tảng và tài khoản (ô chọn, chỉ hiện tài khoản cùng nền tảng). `PATCH /api/v1/today/plans/{id}` kiểm tra nền tảng hợp lệ, tài khoản có tồn tại và cùng nền tảng (404 hoặc 422); `account_id` rỗng thì bỏ gán tài khoản.
 - **Bỏ qua**, hoặc **xóa**. Kế hoạch đã xong hay bỏ qua hiện trong lịch thêm 14 ngày.
 - Lịch hiện theo ngày (giờ máy của bạn).
 - **Clip LIVE** (đã cắt trên trang Live, xem `docs/live-clips.md`) lên lịch được như mọi thứ khác: loại `live`, id buổi LIVE, `variant_id` dạng `clip_N`. Clip đã cắt mà chưa đăng và chưa có lịch nằm trong "Ready to post". Dấu vân tay của clip lưu dưới id `live:<id>/clip_<n>`, nên các cảnh báo bên dưới (trùng, quá nhịp, gần giống) hoạt động y như với video. Migration `e2b5d8a1c4f7` nới ràng buộc `planned_posts.source_kind` để nhận `live`.
@@ -140,5 +153,5 @@ Id thông báo là `today-<loại>-<ngày>`, nên tải lại trang không tạo
 
 - Danh sách "Ready to post" đọc các tệp trong kho media của từng dự án (`video.mp4`, `hooks.json`,
   `replies.json`, bản im lặng, `photos/<dự án>/post.json`), tối đa 8 việc, thứ chính của dự án trước.
-- Đổi tài khoản của một kế hoạch được (PATCH), nhưng không bỏ gán được; muốn bỏ thì xóa kế hoạch và tạo lại.
+- Huy hiệu "Fix first" chỉ có trên mục "Ready to post", chưa có trên kế hoạch trong lịch.
 - Không có thông báo đẩy ra ngoài ứng dụng; nhắc chỉ hiện trên trang này, trong chuông thông báo và trong lịch điện thoại bạn đã tải về.

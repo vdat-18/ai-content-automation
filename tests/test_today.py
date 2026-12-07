@@ -21,10 +21,14 @@ from ai_content.domains.marketing.products.media_store import MediaStore
 from ai_content.domains.marketing.products.results import ResultService
 from ai_content.domains.marketing.products.today import (
     build_board,
+    busy_days,
     cadence,
+    day_summary,
     fingerprint_id,
+    fix_first,
     measure_items,
     plan_warnings,
+    preflight_output,
     ready_items,
     refresh_items,
     sample_items,
@@ -386,8 +390,7 @@ def media(tmp_path: Path) -> MediaStore:
     return MediaStore(tmp_path)
 
 
-@pytest.fixture
-def client(media: MediaStore) -> TestClient:
+def _client(media: MediaStore, preflight: Any = None) -> TestClient:
     products = product_repository()
     asyncio.run(products.save_brief("111-vabc", "", {"title": "Quạt mini"}, "draft"))
     asyncio.run(dub_repository().create("dub1", "https://www.douyin.com/video/1", "@a", "Quạt"))
@@ -403,6 +406,7 @@ def client(media: MediaStore) -> TestClient:
         media,
         now=lambda: NOW,
         today=lambda: TODAY,
+        preflight=preflight,
     )
     app = FastAPI()
     app.include_router(router)
@@ -412,6 +416,11 @@ def client(media: MediaStore) -> TestClient:
 
     app.dependency_overrides[get_today_service] = provide
     return TestClient(app)
+
+
+@pytest.fixture
+def client(media: MediaStore) -> TestClient:
+    return _client(media)
 
 
 def _new(**fields: object) -> dict[str, object]:
@@ -537,3 +546,138 @@ def test_a_plan_can_move_be_skipped_or_removed(client: TestClient) -> None:
     assert client.delete(f"{API}/plans/{plan['plan_id']}").json() == {"deleted": True}
     assert client.delete(f"{API}/plans/{plan['plan_id']}").status_code == 404
     assert client.get(f"{API}/plans").json()["items"] == []
+
+
+# Fix first, day summary, daily target
+
+
+def _check(status: str, label: str = "Cover chosen", reason: str = "") -> dict[str, Any]:
+    return {"id": label, "label": label, "status": status, "reason": reason}
+
+
+def test_fix_first_counts_problems_and_names_a_failure_before_a_warning() -> None:
+    result = {
+        "verdict": "Fix first",
+        "counts": {"pass": 1, "warn": 1, "fail": 1},
+        "checks": [
+            _check("pass"),
+            _check("warn", "Hashtags", "Only 2"),
+            _check("fail", "AI mark in the file", "The file has no AI mark"),
+        ],
+    }
+    assert fix_first(result) == {
+        "verdict": "Fix first",
+        "fail": 1,
+        "warn": 1,
+        "first_problem": "AI mark in the file: The file has no AI mark",
+    }
+    clean = {
+        "verdict": "Ready",
+        "counts": {"pass": 1, "warn": 0, "fail": 0},
+        "checks": [_check("pass")],
+    }
+    assert fix_first(clean)["first_problem"] is None
+
+
+def test_only_product_outputs_have_a_preflight() -> None:
+    assert preflight_output("video", None) == "video"
+    assert preflight_output("carousel", None) == "photos"
+    assert preflight_output("silent", None) == "silent"
+    assert preflight_output("hook", "hook_2") == "hook_2"
+    assert preflight_output("reply", "reply_1") == "reply_1"
+    assert preflight_output("dub", None) is None
+    assert preflight_output("live", "clip_1") is None
+
+
+def test_the_day_summary_counts_in_the_vietnam_date() -> None:
+    # NOW is 19:00 on 7 Dec in Vietnam; 6 hours later is 01:00 on the 8th there
+    plans = [
+        _plan("later", NOW + timedelta(hours=2)),
+        _plan("tomorrow", NOW + timedelta(hours=6)),
+        _plan("missed", NOW - timedelta(hours=3)),
+        _plan("skipped", NOW - timedelta(hours=3), "skipped"),
+    ]
+    # 18 hours ago is 01:00 on the 7th in Vietnam, 20 hours ago is the 6th
+    posts = [_post("today", timedelta(hours=18)), _post("yesterday", timedelta(hours=20))]
+    assert day_summary(plans, posts, NOW, TODAY) == {"posted": 1, "planned": 1, "missed": 1}
+
+
+def test_busy_days_warn_above_the_target_per_account() -> None:
+    plans = [
+        _plan("a", NOW + timedelta(hours=1), account_id="a1"),
+        _plan("b", NOW + timedelta(hours=2), account_id="a1"),
+        _plan("c", NOW + timedelta(hours=2), account_id="a2"),
+        _plan("old", NOW - timedelta(days=2), account_id="a1"),
+        _plan("old2", NOW - timedelta(days=2), account_id="a1"),
+    ]
+    names = {"a1": "@shop_a", "a2": "@shop_b"}
+    assert busy_days(plans, [], TODAY, 1, names) == [
+        {"date": "2026-12-07", "name": "@shop_a (TikTok)", "count": 2}
+    ]
+    assert busy_days(plans, [], TODAY, 2, names) == []
+    posted = [_post("p", timedelta(hours=1), account_id="a2")]
+    assert [b["count"] for b in busy_days(plans, posted, TODAY, 1, names)] == [2, 2]
+
+
+def test_the_daily_target_defaults_to_one_and_is_kept_between_1_and_5(client: TestClient) -> None:
+    assert client.get(API).json()["daily"] == {"target": 1, "min": 1, "max": 5, "busy": []}
+    assert client.put(f"{API}/target", json={"posts_per_day": 3}).json() == {"posts_per_day": 3}
+    assert client.get(API).json()["daily"]["target"] == 3
+    assert client.put(f"{API}/target", json={"posts_per_day": 0}).status_code == 422
+    assert client.put(f"{API}/target", json={"posts_per_day": 6}).status_code == 422
+    assert client.get(API).json()["daily"]["target"] == 3
+
+
+def test_the_board_hints_at_a_busy_day_and_summarizes_today(client: TestClient) -> None:
+    client.post(f"{API}/plans", json=_new(planned_at=(NOW + timedelta(hours=1)).isoformat()))
+    client.post(
+        f"{API}/plans",
+        json=_new(source_kind="silent", planned_at=(NOW + timedelta(hours=2)).isoformat()),
+    )
+    board = client.get(API).json()
+    assert board["summary"] == {"posted": 0, "planned": 2, "missed": 0}
+    assert board["daily"]["busy"] == [{"date": "2026-12-07", "name": "TikTok", "count": 2}]
+    client.put(f"{API}/target", json={"posts_per_day": 2})
+    assert client.get(API).json()["daily"]["busy"] == []
+
+
+def test_ready_items_carry_the_fix_first_badge_of_the_stored_checks(media: MediaStore) -> None:
+    calls: list[tuple[str, str]] = []
+
+    async def preflight(project: str, output: str, stored: Any) -> dict[str, Any] | None:
+        calls.append((project, output))
+        if output == "silent":
+            return None
+        return {
+            "verdict": "Fix first",
+            "counts": {"pass": 3, "warn": 1, "fail": 2},
+            "checks": [_check("warn", "Hashtags", "Only 2"), _check("fail", "Cover", "No cover")],
+        }
+
+    items = _client(media, preflight).get(API).json()["items"]
+    by_kind = {i["source"]["source_kind"]: i for i in items if i["kind"] == "post"}
+    assert by_kind["video"]["preflight"] == {
+        "verdict": "Fix first",
+        "fail": 2,
+        "warn": 1,
+        "first_problem": "Cover: No cover",
+    }
+    assert "preflight" not in by_kind["silent"]
+    assert sorted(calls) == [("111-vabc", "silent"), ("111-vabc", "video")]
+
+
+def test_a_plan_can_change_its_account_and_only_to_one_that_exists_on_its_platform(
+    client: TestClient,
+) -> None:
+    for account_id, platform in (("t1", "tiktok"), ("f1", "facebook")):
+        values = {"account_id": account_id, "label": f"@{account_id}", "platform": platform}
+        asyncio.run(result_repository().create_account({**values, "niche": ""}))
+    plan = client.post(f"{API}/plans", json=_new(account_id="t1")).json()
+    url = f"{API}/plans/{plan['plan_id']}"
+    assert client.patch(url, json={"account_id": "nope"}).status_code == 404
+    assert client.patch(url, json={"account_id": "f1"}).status_code == 422
+    assert client.patch(url, json={"platform": "facebook"}).status_code == 422
+    moved = client.patch(url, json={"platform": "facebook", "account_id": "f1"}).json()
+    assert (moved["platform"], moved["account_label"]) == ("facebook", "@f1")
+    assert client.patch(url, json={"account_id": ""}).json()["account_id"] is None
+    assert client.patch(url, json={"platform": "myspace"}).status_code == 422

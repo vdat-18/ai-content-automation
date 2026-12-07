@@ -17,6 +17,15 @@ export interface Todo {
   link: string;
   /** only on "post" items: what a plan for it would be about */
   source?: TodoSource;
+  /** only on "post" items: the Ready-to-post checks of the output */
+  preflight?: FixFirst;
+}
+
+export interface FixFirst {
+  verdict: string;
+  fail: number;
+  warn: number;
+  first_problem: string | null;
 }
 
 export interface Cadence {
@@ -34,6 +43,9 @@ export interface Board {
   items: Todo[];
   cadence: Cadence[];
   rules: { weekly_min: number; weekly_max: number; close_days: number };
+  /** today in Vietnam */
+  summary: { posted: number; planned: number; missed: number };
+  daily: { target: number; min: number; max: number; busy: { date: string; name: string; count: number }[] };
 }
 
 export interface PlanWarning {
@@ -54,6 +66,13 @@ export interface Plan extends TodoSource {
   platform_name: string;
   link: string;
   warnings: PlanWarning[];
+}
+
+export interface PlanChanges {
+  platform?: Platform;
+  /** an empty string removes the account */
+  account_id?: string;
+  planned_at?: string;
 }
 
 export interface NewPlan extends TodoSource {

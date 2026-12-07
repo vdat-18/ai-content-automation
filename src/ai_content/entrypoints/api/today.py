@@ -37,6 +37,10 @@ class PlanChanges(BaseModel):
     planned_at: AwareDatetime | None = None
 
 
+class DailyTarget(BaseModel):
+    posts_per_day: int = Field(ge=1, le=5)
+
+
 class Done(BaseModel):
     post_url: str = Field(pattern=_URL, max_length=2000)
     posted_at: AwareDatetime | None = None
@@ -60,6 +64,14 @@ async def board(service: TodayService = Depends(get_today_service)) -> dict[str,
 async def week(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
     """The review of the last 7 days per account, and a short list of next actions."""
     return await service.week()
+
+
+@router.put("/target")
+async def set_target(
+    body: DailyTarget, service: TodayService = Depends(get_today_service)
+) -> dict[str, int]:
+    """The posts per day per account the board warns above (default 1)."""
+    return {"posts_per_day": await service.set_daily_target(body.posts_per_day)}
 
 
 @router.get("/plans")

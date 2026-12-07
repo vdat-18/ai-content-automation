@@ -14,10 +14,12 @@ from ai_content.platform.database.schema import (
     planned_posts,
     product_briefs,
     product_series,
+    trend_settings,
 )
 
 from .projects import SEPARATOR
 
+_SETTINGS_ID = "today"  # a row of the small settings table the trend weights also use
 PLAN_COLUMNS = (
     "plan_id",
     "source_kind",
@@ -76,6 +78,22 @@ class PostgresTodayRepository:
                 delete(planned_posts).where(planned_posts.c.plan_id == plan_id)
             )
         return result.rowcount > 0
+
+    async def settings(self) -> dict[str, Any]:
+        statement = select(trend_settings.c.settings).where(
+            trend_settings.c.settings_id == _SETTINGS_ID
+        )
+        async with self._engine.connect() as connection:
+            return (await connection.execute(statement)).scalar_one_or_none() or {}
+
+    async def save_settings(self, settings: dict[str, Any]) -> None:
+        statement = insert(trend_settings).values(settings_id=_SETTINGS_ID, settings=settings)
+        statement = statement.on_conflict_do_update(
+            index_elements=["settings_id"],
+            set_={"settings": statement.excluded.settings, "updated_at": func.now()},
+        )
+        async with self._engine.begin() as connection:
+            await connection.execute(statement)
 
     async def titles(self) -> dict[str, str]:
         """Project id (or dub id) -> its title, for naming outputs."""
