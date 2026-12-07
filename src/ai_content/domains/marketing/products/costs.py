@@ -28,13 +28,23 @@ def cost_ledger(rows: list[dict[str, Any]], scenes: int, prices: dict[str, int])
         )
         step["requests" if row["status"] == "succeeded" else "failed"] += row["requests"]
     priced = unpriced = 0
-    for step in steps.values():
-        price = prices.get(step["backend"])
-        step["vnd"] = None if price is None else price * step["requests"]
-        if price is None:
-            unpriced += step["requests"]
-        else:
-            priced += step["vnd"]
+    # a step can have used several backends (the model was changed): each is priced on its own
+    for name, step in steps.items():
+        step_vnd, step_unpriced, has_price = 0, 0, False
+        for row in rows:
+            if row["operation"] != name:
+                continue
+            price = prices.get(row["backend"])
+            has_price = has_price or price is not None
+            if row["status"] != "succeeded":
+                continue
+            if price is None:
+                step_unpriced += row["requests"]
+            else:
+                step_vnd += price * row["requests"]
+        step["vnd"] = step_vnd if has_price else None
+        unpriced += step_unpriced
+        priced += step_vnd
     return {
         "steps": steps,
         "vnd": priced,
