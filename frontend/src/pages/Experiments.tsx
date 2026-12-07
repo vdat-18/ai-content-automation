@@ -168,6 +168,7 @@ function ExperimentCard({ experiment, templates, posts, busy, onLink, onUnlink, 
       </div>
       <p className="small">{experiment.hypothesis}</p>
       <div className={`notice${verdict.status === "winner" ? "" : " notice-warn"}`}><div>{verdict.message}</div></div>
+      {verdict.thin_baseline && <p className="small muted">Your usual views are built from fewer than 5 posts, so the ratios are a rough hint.</p>}
       <table className="table small">
         <thead><tr><th>Version</th><th>Output</th><th>Post on</th><th>Posts</th><th>Median ×</th></tr></thead>
         <tbody>

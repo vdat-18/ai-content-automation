@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
@@ -37,7 +38,7 @@ from ai_content.domains.marketing.products.keyframes import (
 )
 from ai_content.domains.marketing.products.keywords import KeywordService
 from ai_content.domains.marketing.products.knowledge import BamlKnowledgeCurator
-from ai_content.domains.marketing.products.lives import LiveService
+from ai_content.domains.marketing.products.lives import LiveService, remove_stale_uploads
 from ai_content.domains.marketing.products.media_store import MediaStore, S3RemoteMedia
 from ai_content.domains.marketing.products.originality import OriginalityGuard
 from ai_content.domains.marketing.products.posting import PostingPackageWriter
@@ -203,6 +204,7 @@ async def lifespan(application: FastAPI):
     application.state.postgres_runtime = container
     instrument_sqlalchemy(database.engine, observability)
     await _interrupt_unfinished_runs(container)
+    await asyncio.to_thread(remove_stale_uploads, settings.data_root / "media")
     await _load_product_ad_rules(container)
     try:
         yield

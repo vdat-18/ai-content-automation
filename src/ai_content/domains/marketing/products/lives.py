@@ -6,11 +6,14 @@ from __future__ import annotations
 import asyncio
 import io
 import shutil
+import time
 import uuid
 import zipfile
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
+
+from loguru import logger
 
 from .clips import _run, cover_frame, video_seconds
 from .disclosure import flagged
@@ -33,10 +36,23 @@ MIN_SECONDS = 30  # shortest recording
 MAX_SECONDS = 3 * 3600 + 600  # longest recording: about three hours
 MAX_BYTES = 4 * 1024**3  # largest file; the local disk keeps it as a working copy
 MANUAL_SECONDS = (5, 90)  # the shortest and longest clip a person may ask for by hand
+STALE_UPLOAD_SECONDS = 24 * 3600  # an upload that crashed leaves its partial file behind
 
 
 class LiveUnavailable(RuntimeError):
     """The recording cannot be processed (or a step failed); the message says why."""
+
+
+def remove_stale_uploads(media_root: Path, max_age: float = STALE_UPLOAD_SECONDS) -> int:
+    """Delete the partial files of uploads that crashed (`lives/incoming-*` older than `max_age`)."""
+    removed = 0
+    for path in (Path(media_root) / "lives").glob("incoming-*"):
+        if path.is_file() and time.time() - path.stat().st_mtime > max_age:
+            path.unlink(missing_ok=True)
+            removed += 1
+    if removed:
+        logger.info("Removed {} stale LIVE upload file(s)", removed)
+    return removed
 
 
 def _folder(live_id: str) -> str:
@@ -81,6 +97,9 @@ class LiveService:
 
     async def mark(self, live_id: str, status: str, message: str = "") -> None:
         await self._repository.update(live_id, status=status, message=message)
+
+    async def claim(self, live_id: str, message: str) -> bool:
+        return await self._repository.claim(live_id, message)
 
     async def create(self, media_root: Path, upload: Path, title: str) -> dict[str, Any]:
         """Keep an uploaded recording (the file at `upload` is moved into the media folder)."""

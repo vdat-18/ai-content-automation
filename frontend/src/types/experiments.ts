@@ -45,6 +45,8 @@ export interface Verdict {
   status: "too_few_data" | "no_clear_winner" | "winner";
   winner: string | null;
   message: string;
+  /** the baseline behind the ratios is built from fewer than 5 posts */
+  thin_baseline: boolean;
   variants: { label: string; posts: number; measured: number; median_ratio: number | null }[];
 }
 

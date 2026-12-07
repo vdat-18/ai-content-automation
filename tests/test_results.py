@@ -20,6 +20,7 @@ from ai_content.domains.marketing.products.results import (
     ResultService,
     analyse,
     daily_views,
+    reference_views,
     steadily_falling,
     suggestion,
 )
@@ -165,6 +166,13 @@ def _shot(post: dict[str, object], hours: float, views: int, **metrics: object) 
     }
 
 
+def test_a_snapshot_without_views_does_not_hide_the_views_of_an_earlier_one() -> None:
+    post = _post("1", days_ago=5)
+    viewed, orders_only = _shot(post, 25, 800), _shot(post, 30, None, orders=3)
+    assert reference_views(post, [orders_only, viewed]) == 800
+    assert reference_views(post, [viewed, orders_only]) == 800
+
+
 def test_each_post_is_compared_with_the_median_of_its_platform_at_about_a_day() -> None:
     posts = [_post(str(n), days_ago=5) for n in range(1, 4)]
     posts.append(_post("4", days_ago=5, platform="facebook"))
@@ -197,6 +205,8 @@ def test_each_post_is_compared_with_the_median_of_its_platform_at_about_a_day() 
     }
     by_id = {post["post_id"]: post for post in result["posts"]}
     assert [by_id[n]["ratio"] for n in "12345"] == [0.5, 1.0, 2.0, 1.0, None]
+    assert result["thin_baseline"] is True  # 3 posts, fewer than 5
+    assert by_id["1"]["thin_baseline"] is True
     assert by_id["1"]["latest"]["views"] == 9000
 
 

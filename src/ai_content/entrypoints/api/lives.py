@@ -126,10 +126,9 @@ async def _start(
     live_id: str,
     step: Callable[[LiveService], Awaitable[Any]],
 ) -> dict[str, Any]:
-    record = await _existing(service, live_id)
-    if record["status"] == "running":
+    await _existing(service, live_id)
+    if not await service.claim(live_id, "Starting"):
         raise HTTPException(status_code=409, detail="This recording is already being worked on")
-    await service.mark(live_id, "running", "Starting")
     task = asyncio.create_task(_background(live_scope_for(request), live_id, step))
     _tasks.add(task)
     task.add_done_callback(_tasks.discard)

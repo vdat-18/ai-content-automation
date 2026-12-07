@@ -138,6 +138,8 @@ export interface Ledger {
   /** keyed by account id, or by platform name for posts without an account */
   baselines: Record<string, { median_views: number; posts: number; account_id: string | null; platform: Platform; label: string }>;
   accounts: Account[];
+  /** some baseline is built from fewer than 5 posts */
+  thin_baseline: boolean;
   wins: { attribute: string; label: string; rows: WinsRow[] }[];
   rules: { few_posts: number; low_ratio: number; review_days: number; early_exit_completion: number };
 }
