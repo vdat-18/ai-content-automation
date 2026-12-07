@@ -39,6 +39,7 @@ from ai_content.domains.marketing.products.pipeline import (
     run_pipeline,
 )
 from ai_content.domains.marketing.products.posting import PostingPackageError
+from ai_content.domains.marketing.products.preflight import checklist_line
 from ai_content.domains.marketing.products.projects import product_of
 from ai_content.domains.marketing.products.references import (
     ProfileGenerationError,
@@ -1244,6 +1245,9 @@ async def photo_zip(
         logger.warning("No originality check for the photo post of {}: {}", product_id, error)
         result = None
     notes = tuple(checklist_lines(result)) if result else ()
+    ready = await service.preflight(product_id, _media_root(), "photos", result)
+    if ready:
+        notes = (*notes, checklist_line(ready))
     content = await service.photo_zip(product_id, _media_root(), notes)
     if content is None:
         raise HTTPException(status_code=404, detail="No photo post yet")
@@ -1254,16 +1258,19 @@ async def photo_zip(
     )
 
 
+def _output_id(product_id: str, output: str) -> str:
+    if output == "photos":
+        return f"photos:{product_id}"
+    return f"video:{product_id}" + ("" if output == "video" else f"/{output}")
+
+
 async def _originality(
     service: ProductCatalogService, guard: OriginalityGuard, product_id: str, output: str
 ) -> dict[str, Any] | None:
     """The verdict on one output of this project, once the fingerprints of every output of the
     product are current; None when that output is not made."""
     drafts = await service.originality_drafts(product_id, _media_root())
-    if output == "photos":
-        output_id = f"photos:{product_id}"
-    else:
-        output_id = f"video:{product_id}" + ("" if output == "video" else f"/{output}")
+    output_id = _output_id(product_id, output)
     if output_id not in {draft.output_id for draft in drafts}:
         return None
     await guard.refresh(drafts)
@@ -1284,6 +1291,22 @@ async def originality(
         result = await _originality(service, guard, product_id, output)
     except OriginalityUnavailable as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="This output is not made yet")
+    return result
+
+
+@router.get("/{product_id}/preflight")
+async def preflight(
+    product_id: str,
+    output: str = Query("video", pattern=r"^(video|photos|silent|hook_\d+|reply_\d+)$"),
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
+) -> dict[str, Any]:
+    """The "Ready to post?" checks of one output: pass, warn or fail each, and an overall verdict.
+    It reads the stored originality fingerprints and never blocks a download."""
+    stored = await guard.check(_output_id(product_id, output))
+    result = await service.preflight(product_id, _media_root(), output, stored)
     if result is None:
         raise HTTPException(status_code=404, detail="This output is not made yet")
     return result

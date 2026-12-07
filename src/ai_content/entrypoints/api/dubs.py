@@ -20,6 +20,7 @@ from ai_content.domains.marketing.products.originality import (
     OriginalityUnavailable,
     checklist_lines,
 )
+from ai_content.domains.marketing.products.preflight import checklist_line
 
 from .dependencies import (
     dub_scope_for,
@@ -342,6 +343,21 @@ async def originality(
     return result
 
 
+@router.get("/{dub_id}/preflight")
+async def preflight(
+    dub_id: str,
+    service: DubService = Depends(get_dub_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
+) -> dict[str, Any]:
+    """The "Ready to post?" checks of the dubbed video, from its stored originality fingerprint;
+    never a block."""
+    await _existing(service, dub_id)
+    result = await service.preflight(dub_id, _media_root(), await guard.check(f"dub:{dub_id}"))
+    if result is None:
+        raise HTTPException(status_code=404, detail="The video is not made yet")
+    return result
+
+
 @router.get("/{dub_id}/package")
 async def package(
     dub_id: str,
@@ -357,6 +373,9 @@ async def package(
         logger.warning("No originality check for dub {}: {}", dub_id, error)
         result = None
     notes = tuple(checklist_lines(result)) if result else ()
+    ready = await service.preflight(dub_id, _media_root(), result)
+    if ready:
+        notes = (*notes, checklist_line(ready))
     try:
         content = await service.package_zip(dub_id, _media_root(), notes)
     except DubUnavailable as error:

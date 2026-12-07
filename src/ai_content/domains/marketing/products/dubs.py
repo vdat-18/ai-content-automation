@@ -47,6 +47,7 @@ from .dubbing import (
 )
 from .media_store import MediaStore, RemoteMedia
 from .originality import OutputDraft, stamp_of
+from .preflight import dub_checks, summarize
 from .shortening import VoiceShortener
 from .speech import DEFAULT_VOICE, SpeechClient
 from .subtitles import dub_srt, dub_transcript
@@ -435,6 +436,27 @@ class DubService:
         record = await self._repository.get(dub_id)
         assert record is not None
         return record
+
+    async def preflight(
+        self, dub_id: str, media_root: Path, originality: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """The "Ready to post?" checks of a dubbed video, or None before it is dubbed.
+        `originality` is its stored verdict, None when not compared yet."""
+        record = await self._repository.get(dub_id)
+        if record is None or not record["package"]:
+            return None
+        texts = [
+            (f"line {i + 1}", str(p.get("vi") or ""))
+            for i, p in enumerate(record["segments"] or [])
+        ]
+        texts += [(f"caption {i + 1}", c) for i, c in enumerate(record["package"]["captions"])]
+        found = [
+            {"where": where, "words": words}
+            for where, text in texts
+            if (words := flagged(text, self._flagged_words))
+        ]
+        has_cover = await self.media(media_root).exists(f"{_folder(dub_id)}/cover.jpg")
+        return summarize(dub_checks(record, found, originality, has_cover))
 
     async def originality_draft(self, dub_id: str, media_root: Path) -> OutputDraft | None:
         """The video to post as the originality guard compares it, or None before it is made.

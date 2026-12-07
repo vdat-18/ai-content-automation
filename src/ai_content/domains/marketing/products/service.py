@@ -103,6 +103,7 @@ from .posting import (
     cross_posts,
     search_problems,
 )
+from .preflight import Context, product_checks, summarize
 from .projects import next_stage, product_of
 from .reference_ad import AdAnalyzer, ReferenceAdUnavailable
 from .reference_picker import ReferencePickerError, ShotReferencePicker
@@ -2930,6 +2931,68 @@ class ProductCatalogService:
                 )
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
+
+    async def preflight(
+        self, product_id: str, media_root: Path, output: str, originality: dict[str, Any] | None
+    ) -> dict[str, Any] | None:
+        """The "Ready to post?" checks of one output (video, hook_N, reply_N, silent or photos),
+        or None when it is not made. `originality` is its stored verdict, None when not compared."""
+        record = await self._repository.get_brief(product_id)
+        if record is None:
+            return None
+        brief = record["brief"]
+        package = brief.get("post_package")
+        shots = brief.get("shots") or [{}]
+        first = shots[0]
+        variant = "" if output in ("video", "photos") else output
+        kind = output.split("_")[0] if "_" in output else output
+        context = Context(
+            kind=kind,
+            package=package,
+            first_line=str(first.get("voiceover") or ""),
+            first_text=str(first.get("on_screen_text") or ""),
+            originality=originality,
+            series=await self.series(product_id),
+            flagged_words=self._flagged_words,
+        )
+        if package:
+            safe = {"captions": [], "cover_text": "", "pinned_comment": "", **package}
+            context.flagged_found = self._flagged_text(brief, safe)
+        store = self.media(media_root)
+        if output == "photos":
+            post = await self.photo_post(product_id, media_root)
+            if post is None:
+                return None
+            context.flagged_found += [
+                {"where": "photo post", "words": [word]} for word in post.get("flagged") or []
+            ]
+        else:
+            folder = video_folder(product_id, variant)
+            built = await self._read_json(media_root, f"{folder}/video.json")
+            if built is None or not await store.exists(f"{folder}/video.mp4"):
+                return None
+            context.built = built
+            context.has_cover = await store.exists(f"{folder}/cover.jpg")
+            if output == "video":
+                context.covers = await self.covers(product_id, media_root)
+            if kind == "hook":
+                context.first_line = str(built.get("hook") or context.first_line)
+                context.flagged_found += [
+                    {"where": "hook", "words": words}
+                    for words in [flagged(context.first_line, self._flagged_words)]
+                    if words
+                ]
+            if kind == "silent":
+                texts = built.get("texts") or [""]
+                context.first_line, context.first_text = "", str(texts[0])
+            if kind == "reply":
+                saved = await self._read_json(media_root, _replies_file(product_id)) or {}
+                answer = next(
+                    (r["answer"] for r in saved.get("replies") or [] if r["id"] == output), ""
+                )
+                words = flagged(str(answer), self._flagged_words)
+                context.flagged_found = [{"where": "answer", "words": words}] if words else []
+        return summarize(product_checks(context))
 
     async def originality_drafts(self, product_id: str, media_root: Path) -> list[OutputDraft]:
         """Every finished output of the product this project is for, in each of its projects:
