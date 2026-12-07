@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
+import { OriginalityNote } from "../../components/OriginalityNote";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
@@ -34,10 +35,13 @@ export function HookVariants({ productId }: { productId: string }) {
             <span className="pill">{`${hook.id.replace("hook_", "Hook ")} · ${ANGLES[hook.angle] ?? hook.angle}`}</span> {hook.text}
           </p>
           {hook.built ? (
-            <div className="row">
-              <video key={`${hook.id}-${build.submittedAt}`} src={`${API}/${productId}/hooks/${hook.id}/video`} controls playsInline preload="metadata" aria-label={`Video with ${hook.id}`} style={{ maxHeight: 240 }} />
-              <a className="btn btn-sm" href={`${API}/${productId}/hooks/${hook.id}/video?download=true`}><Download size={14} aria-hidden="true" />Download</a>
-            </div>
+            <>
+              <div className="row">
+                <video key={`${hook.id}-${build.submittedAt}`} src={`${API}/${productId}/hooks/${hook.id}/video`} controls playsInline preload="metadata" aria-label={`Video with ${hook.id}`} style={{ maxHeight: 240 }} />
+                <a className="btn btn-sm" href={`${API}/${productId}/hooks/${hook.id}/video?download=true`}><Download size={14} aria-hidden="true" />Download</a>
+              </div>
+              <OriginalityNote url={`${API}/${productId}/originality?output=${hook.id}`} version={String(build.submittedAt)} />
+            </>
           ) : (
             <div>
               <button className="btn btn-sm" disabled={build.isPending} onClick={() => build.mutate(hook.id)}>

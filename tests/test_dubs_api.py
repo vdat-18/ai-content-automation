@@ -200,6 +200,7 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
     for download in ("video?download=true", "package"):
         refused = client.get(f"/api/v1/dubs/{dub_id}/{download}")
         assert refused.status_code == 409 and "own part" in refused.json()["detail"]
+    assert client.get(f"/api/v1/dubs/{dub_id}/originality").status_code == 404
 
     silent = tmp_path / "silent.mp4"
     _silent_video(silent)
@@ -231,6 +232,9 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
         "video.mp4",
     ]
     assert archive.read("checklist.txt").decode().startswith("[ ] ")
+    assert "[ ] Kiểm tra trùng lặp: khác biệt" in archive.read("checklist.txt").decode()
+    checked = client.get(f"/api/v1/dubs/{dub_id}/originality").json()
+    assert (checked["level"], checked["compared"]) == ("different", 0)
     assert SOURCE in archive.read("source.txt").decode()
 
     assert client.delete(f"/api/v1/dubs/{dub_id}").json() == {"deleted": True}

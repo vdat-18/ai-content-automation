@@ -34,6 +34,7 @@ from ai_content.domains.marketing.products.keyframes import (
 )
 from ai_content.domains.marketing.products.knowledge import BamlKnowledgeCurator
 from ai_content.domains.marketing.products.media_store import MediaStore, S3RemoteMedia
+from ai_content.domains.marketing.products.originality import OriginalityGuard
 from ai_content.domains.marketing.products.posting import PostingPackageWriter
 from ai_content.domains.marketing.products.reference_ad import AdAnalyzer
 from ai_content.domains.marketing.products.reference_picker import ShotReferencePicker
@@ -545,6 +546,11 @@ async def get_product_catalog_service(request: Request) -> AsyncIterator[Product
     """Yield the collected marketplace product catalog."""
     async with product_catalog_scope(_postgres_runtime(request)) as service:
         yield service
+
+
+async def get_originality_guard(request: Request) -> OriginalityGuard:
+    """Yield the guard that compares a finished output with the user's other outputs."""
+    return OriginalityGuard(_postgres_runtime(request).originality_repository)
 
 
 async def get_sample_service(request: Request) -> AsyncIterator[SampleService]:

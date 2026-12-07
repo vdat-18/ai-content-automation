@@ -105,5 +105,6 @@ một database dùng một lần).
 - `docs/video-ads-pipeline.md`: thiết kế gốc của luồng ảnh → clip → video.
 - `docs/dub-pipeline.md`: lồng tiếng một video sang tiếng Việt, có ghi nguồn.
 - `docs/sample-ledger.md`: sổ mẫu thử nhận từ người bán và hạn đăng video.
+- `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

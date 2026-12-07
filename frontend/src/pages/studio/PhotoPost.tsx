@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
+import { OriginalityNote } from "../../components/OriginalityNote";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
@@ -33,6 +34,7 @@ export function PhotoPost({ productId }: { productId: string }) {
           <div>
             <a className="btn btn-sm" href={`${API}/${productId}/photos.zip`}><Download size={14} aria-hidden="true" />Download slides, caption and checklist</a>
           </div>
+          <OriginalityNote url={`${API}/${productId}/originality?output=photos`} version={info.made_at} />
         </>
       )}
       <div>

@@ -54,3 +54,14 @@ export type MusicTrack = { title: string; source?: string; licence?: string; url
 export type VideoInfo = { exists: boolean; voiceover: boolean; voice_id: string; music_track?: MusicTrack | null };
 export type RunEvent = { id: number; at: string; step: string; shot_index: number | null; status: string; message: string };
 export type Persona = { id: string; name: string; photos: number; attempts: number; default: boolean };
+// How much a finished output repeats the user's other outputs; the texts are Vietnamese
+export type Originality = {
+  level: "different" | "near" | "duplicate";
+  verdict: string;
+  percent: number;
+  match: { output_id: string; kind: string; name: string } | null;
+  reasons: string[];
+  fixes: string[];
+  hook_note: string;
+  compared: number;
+};

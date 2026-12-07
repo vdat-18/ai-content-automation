@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { OriginalityNote } from "../../components/OriginalityNote";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
@@ -45,10 +46,13 @@ function ReplyItem({ productId, reply }: { productId: string; reply: CommentRepl
         </button>
       </div>
       {reply.built && (
-        <div className="row">
-          <video key={`${reply.id}-${build.submittedAt}`} src={video} controls playsInline preload="metadata" aria-label={`Reply video for ${reply.id}`} style={{ maxHeight: 240 }} />
-          <a className="btn btn-sm" href={`${video}?download=true`}><Download size={14} aria-hidden="true" />Download</a>
-        </div>
+        <>
+          <div className="row">
+            <video key={`${reply.id}-${build.submittedAt}`} src={video} controls playsInline preload="metadata" aria-label={`Reply video for ${reply.id}`} style={{ maxHeight: 240 }} />
+            <a className="btn btn-sm" href={`${video}?download=true`}><Download size={14} aria-hidden="true" />Download</a>
+          </div>
+          <OriginalityNote url={`${API}/${productId}/originality?output=${reply.id}`} version={String(build.submittedAt)} />
+        </>
       )}
       <ErrorNote error={build.error} />
     </div>

@@ -1,6 +1,7 @@
 import { Download, Languages, Mic, Play, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { OriginalityNote } from "../components/OriginalityNote";
 import { Empty, ErrorNote, PageHead, PostingChecklist, Skeleton, Spinner } from "../components/ui";
 import { DEFAULT_OPTIONS, DUB_API, useDub, useDubActions, useDubAllWaiting, useDubBatch, useDubs, useDubUsage, type DubUpload } from "../hooks/useDub";
 import type { DubOptions, DubRecord, DubStatus } from "../types/dub";
@@ -298,10 +299,13 @@ function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
       <p className="muted small">{post.hashtags.join(" ")}</p>
       <PostingChecklist steps={post.checklist} />
       {record.own_seconds ? (
-        <div className="row">
-          <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
-          <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>
-        </div>
+        <>
+          <div className="row">
+            <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
+            <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>
+          </div>
+          <OriginalityNote url={`${DUB_API}/${dubId}/originality`} version={String(record.own_seconds)} />
+        </>
       ) : (
         <div className="notice notice-warn">Add your own part above to download the video.</div>
       )}
