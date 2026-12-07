@@ -375,6 +375,8 @@ async function fetchDetails(followUp) {
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   const tabId = sender.tab?.id;
+  // Starting runs, stopping them and sending a video come from the popup only, never from a page's tab
+  if (tabId !== undefined && ["walker-start", "walker-stop", "douyin-upload"].includes(message?.type)) return false;
   switch (message?.type) {
     case "ingest":
       ingest(message.payload);

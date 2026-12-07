@@ -11,6 +11,7 @@ import { CommentReplies } from "./CommentReplies";
 import { CoverPicker } from "./CoverPicker";
 import { HookVariants } from "./HookVariants";
 import { SilentVersion } from "./SilentVersion";
+import { webUrl } from "../../lib/links";
 
 type Usage = { by_operation: { key: string; request_count: number }[] };
 const USED = { keyframe: "images", clip: "clips", voiceover: "voice readings" } as Record<string, string>;
@@ -98,7 +99,7 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
                   {licensed
                     ? `Music: ${track.title}, licence ${track.licence} (${track.source})`
                     : `Music: ${track.title}, licence not known. Post the version without music.`}
-                  {licensed && track.url && <> <a href={track.url} target="_blank" rel="noreferrer">Licence</a></>}
+                  {licensed && webUrl(track.url) && <> <a href={webUrl(track.url)} target="_blank" rel="noreferrer">Licence</a></>}
                 </p>
               </>
             )}

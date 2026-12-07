@@ -8,6 +8,7 @@ import { newProjectId, productOf, toNumber, vnd } from "../lib/studio";
 import { deleteJson, getJson, postJson } from "../services/http";
 import type { BatchResult, Product } from "../types/studio";
 
+const PAGE = 60; // the grid draws this many cards at a time; 1000 cards freeze the page
 const SORTS = {
   sold: (product: Product) => toNumber(product.sold_count),
   rating: (product: Product) => Number(product.rating) || 0,
@@ -21,6 +22,7 @@ export function ProductsPage() {
   const [sort, setSort] = useState<SortKey>("sold");
   const [category, setCategory] = useState("");
   const [picked, setPicked] = useState<string[]>([]);
+  const [shown, setShown] = useState(PAGE);
   const products = useProducts();
   const briefs = useBriefs();
   const refresh = () => {
@@ -106,12 +108,12 @@ export function ProductsPage() {
           <label className="sr-only" htmlFor="product-search">Search products</label>
           <div style={{ position: "relative" }}>
             <Search size={16} aria-hidden="true" style={{ position: "absolute", left: 12, top: 14, color: "var(--muted)" }} />
-            <input id="product-search" className="input" style={{ paddingLeft: 36 }} type="search" placeholder="Search by name or shop" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input id="product-search" className="input" style={{ paddingLeft: 36 }} type="search" placeholder="Search by name or shop" value={search} onChange={(event) => { setSearch(event.target.value); setShown(PAGE); }} />
           </div>
           {categories.length > 0 && (
             <label className="row">
               <span className="muted small">Category</span>
-              <select className="input" style={{ width: "auto" }} value={category} onChange={(event) => setCategory(event.target.value)}>
+              <select className="input" style={{ width: "auto" }} value={category} onChange={(event) => { setCategory(event.target.value); setShown(PAGE); }}>
                 <option value="">{`All (${products.data.length})`}</option>
                 {categories.map(([name, count]) => <option key={name} value={name}>{`${name} (${count})`}</option>)}
               </select>
@@ -119,7 +121,7 @@ export function ProductsPage() {
           )}
           <label className="row">
             <span className="muted small">Sort by</span>
-            <select className="input" style={{ width: "auto" }} value={sort} onChange={(event) => setSort(event.target.value as SortKey)}>
+            <select className="input" style={{ width: "auto" }} value={sort} onChange={(event) => { setSort(event.target.value as SortKey); setShown(PAGE); }}>
               <option value="sold">Most sold</option>
               <option value="rating">Best rated</option>
             </select>
@@ -130,8 +132,9 @@ export function ProductsPage() {
       )}
 
       {rows.length ? (
+        <>
         <div className="product-grid">
-          {rows.map((product) => {
+          {rows.slice(0, shown).map((product) => {
             const hasVideoWork = briefIds.has(product.product_id);
             return (
               <article className="card product-card" key={product.product_id}>
@@ -166,6 +169,10 @@ export function ProductsPage() {
             );
           })}
         </div>
+        {rows.length > shown && (
+          <button className="btn" style={{ alignSelf: "center" }} onClick={() => setShown((count) => count + PAGE)}>{`Show more (${rows.length - shown} left)`}</button>
+        )}
+        </>
       ) : (
         <Empty icon={<Package size={32} aria-hidden="true" />} title={products.data.length ? "No product matches" : "No products yet"} text={products.data.length ? "Try a different search." : "Collect products from TikTok Shop in three steps."}>
           {!products.data.length && (

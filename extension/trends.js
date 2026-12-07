@@ -223,7 +223,33 @@
     return null;
   }
 
-  const exported = { normalize, parseFastMoss, parseKalodata, parseCreativeCenter, parseSearchInsights, parserFor };
+  // What the API accepts (src/ai_content/entrypoints/api/trends.py): more rows or longer values are
+  // refused with a 422, so the page's rows are trimmed to fit before they are sent.
+  const MAX_ROWS = 500;
+  const MAX_RAW = 60;
+  const MAX_SHOWN = 100;
+  const MAX_URL = 2000;
+  const MAX_LINES = 20000; // a very large page is read only up to here
+  function fit(found) {
+    const trim = (row, maxName) => {
+      const out = {};
+      for (const [key, value] of Object.entries(row)) {
+        if (key === "raw") out.raw = Object.fromEntries(Object.entries(value).slice(0, MAX_RAW).map(([k, v]) => [k, String(v)]));
+        else if (key === "name") out.name = String(value).slice(0, maxName);
+        else if (key === "url") {
+          if (typeof value === "string" && value.length <= MAX_URL) out.url = value;
+        } else out[key] = typeof value === "string" && !["kind", "product_ref"].includes(key) ? value.slice(0, MAX_SHOWN) : value;
+      }
+      return out;
+    };
+    return {
+      ...found,
+      products: found.products.slice(0, MAX_ROWS).map((row) => trim(row, 300)),
+      keywords: found.keywords.slice(0, MAX_ROWS).map((row) => trim(row, 200)),
+    };
+  }
+
+  const exported = { normalize, parseFastMoss, parseKalodata, parseCreativeCenter, parseSearchInsights, parserFor, fit };
   if (typeof module !== "undefined") {
     module.exports = exported;
     return;
@@ -263,13 +289,13 @@
           })),
       });
     }
-    return { url: location.href, title: text(root.querySelector("h1") || document.createElement("h1")), lines: root.innerText.split("\n"), tables };
+    return { url: location.href, title: text(root.querySelector("h1") || document.createElement("h1")), lines: root.innerText.split("\n").slice(0, MAX_LINES), tables };
   }
 
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type !== "trends-read") return false;
     const parse = parserFor(location.href);
-    const found = parse ? parse(pageData()) : null;
+    const found = parse ? fit(parse(pageData())) : null;
     sendResponse(
       found && (found.products.length || found.keywords.length)
         ? { ok: true, ...found, pageUrl: location.href }
