@@ -5,7 +5,7 @@ import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { useAccounts, useBestHours } from "../hooks/useResults";
 import { TODAY_API, useBoard, usePlanActions, usePlans } from "../hooks/useToday";
 import type { Account, Platform } from "../types/results";
-import type { Board, Cadence, FixFirst, Plan, PlanChanges, Todo, TodoKind, TodoSource } from "../types/today";
+import type { Board, FixFirst, Plan, PlanChanges, Todo, TodoKind, TodoSource } from "../types/today";
 import { WeekReview } from "./today/WeekReview";
 
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
@@ -20,7 +20,6 @@ const GROUPS: [TodoKind, string][] = [
   ["series", "Next in your series"],
   ["trend", "Worth a video"],
 ];
-const CADENCE_PILL = { low: "pill-warn", on_track: "pill-ok", full: "pill-quiet" } as const;
 const sourceKey = (source: TodoSource) => `${source.source_kind}|${source.source_id}|${source.variant_id ?? ""}`;
 const toLocalInput = (date: Date) => new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 const tomorrowEvening = () => {
@@ -41,7 +40,7 @@ export function TodayPage() {
   const calendar = useRef<HTMLElement>(null);
   if (board.isLoading || plans.isLoading) return <div className="page"><Skeleton /></div>;
   if (board.error || !board.data) return <div className="page"><ErrorNote error={board.error ?? new Error("No data")} /></div>;
-  const { items, cadence, rules, summary, daily } = board.data;
+  const { items, rules, summary, daily } = board.data;
   const ready = items.filter((item) => item.kind === "post" && item.source);
   const planIt = (source: TodoSource) => {
     setChosen(sourceKey(source));
@@ -60,9 +59,6 @@ export function TodayPage() {
         <span className="pill">{`${summary.planned} planned`}</span>
         <span className={`pill ${summary.missed ? "pill-danger" : "pill-quiet"}`}>{`${summary.missed} missed`}</span>
       </p>
-      <div className="row">
-        {cadence.map((row) => <CadencePill key={row.account_id ?? row.platform} row={row} />)}
-      </div>
       <div className="notice">
         <div>{`Posting ${rules.weekly_min}-${rules.weekly_max} times a week per account gives more views per post than once a week, but more than ${rules.weekly_max} adds little. Post each video once, on one account, and put the silent version on another day than the main video.`}</div>
       </div>
@@ -98,13 +94,6 @@ export function TodayPage() {
       </section>
     </div>
   );
-}
-
-function CadencePill({ row }: { row: Cadence }) {
-  const platform = PLATFORMS.find(([value]) => value === row.platform)?.[1] ?? row.platform;
-  const name = row.account_label ? `${row.account_label} (${platform})` : platform;
-  const planned = row.planned_7d ? `, ${row.planned_7d} planned` : "";
-  return <span className={`pill ${CADENCE_PILL[row.state]}`}>{`${name}: ${row.posted_7d} posted in 7 days${planned}`}</span>;
 }
 
 function DailyTarget({ daily, save, busy }: { daily: Board["daily"]; save: (postsPerDay: number) => void; busy: boolean }) {

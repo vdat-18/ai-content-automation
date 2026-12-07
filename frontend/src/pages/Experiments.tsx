@@ -111,7 +111,7 @@ function NewExperiment({ templates, create }: { templates: Template[]; create: R
       <label className="field">Hypothesis
         <textarea className="input" rows={2} required maxLength={500} value={form.hypothesis} onChange={(event) => setForm({ ...form, hypothesis: event.target.value })} />
       </label>
-      <p className="small muted">{`Versions: ${template.outputs}. Leave "Output" empty while a version is still to make.`}</p>
+      <p className="small muted">{`Versions: ${template.outputs}. Leave "Output" empty while a version is still to make. Name an output in plain words, such as "the first hook variant", "silent" or "cover B".`}</p>
       {variants.map((variant, index) => (
         <div className="row" key={index} style={{ alignItems: "flex-end" }}>
           {template.labels.length ? (
@@ -127,7 +127,7 @@ function NewExperiment({ templates, create }: { templates: Template[]; create: R
             </label>
           )}
           <label className="field">Output
-            <input className="input" maxLength={80} placeholder="hook_2, silent, cover B…" value={variant.output} onChange={(event) => setVariant(index, "output", event.target.value)} />
+            <input className="input" maxLength={80} placeholder="first hook variant, silent, cover B…" value={variant.output} onChange={(event) => setVariant(index, "output", event.target.value)} />
           </label>
           {variants.length > template.min_variants && (
             <button type="button" className="icon-button" aria-label="Remove this version" onClick={() => setVariants(variants.filter((_, i) => i !== index))}><X size={14} /></button>

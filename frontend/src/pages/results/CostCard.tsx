@@ -35,7 +35,7 @@ export function CostCard() {
         {data.dearest && data.dearest.post_id !== data.cheapest?.post_id && <Extreme label="Most expensive per 1,000 views" post={data.dearest} />}
       </div>
       <p className="small muted">
-        {`${data.posts_without_cost} of ${data.posts} posts have no known cost and are left out${data.unposted_unknown ? `, as are ${data.unposted_unknown} unposted projects` : ""}. `}
+        {data.posts > 0 && `${data.posts_without_cost} of ${data.posts} posts have no known cost and are left out${data.unposted_unknown ? `, as are ${data.unposted_unknown} unposted projects` : ""}. `}
         Only paid video clips and voice readings are priced; images and AI text are not, so a cost is a minimum. A project's cost is split between the posts made from it. Samples are small, views are not sales, and the cost leaves out your own time.
       </p>
     </section>
