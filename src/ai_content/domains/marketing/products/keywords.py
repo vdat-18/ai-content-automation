@@ -20,8 +20,13 @@ SEED_WORDS = 5
 MAX_SEEDS = 30
 # Marketing words that say nothing about what the product is
 _NOISE = frozenset(
-    {"chinh", "hang", "sale", "hot", "freeship", "gia", "re", "tang", "qua", "new", "authentic"}
-)
+    {
+        "chinh", "hang", "sale", "hot", "freeship", "gia", "re", "tang", "qua", "new", "authentic",
+        "combo", "set", "bigsize", "ngau", "nhien",
+    }
+)  # fmt: skip
+# A title cut after one of these would end mid-phrase
+_DANGLING = frozenset({"cho", "cua", "voi", "va", "tu", "de", "co", "da", "mac", "mau", "tay"})
 
 
 def seed_key(seed: str) -> str:
@@ -74,25 +79,30 @@ def _title_seed(title: str) -> str:
     words = re.findall(r"[^\W_]+", plain)
     named = []
     for word in words:
-        if normalize(word) in _NOISE:
-            continue
+        if normalize(word) in _NOISE or any(char.isdigit() for char in word):
+            continue  # quantities such as 50g or 85kg are not part of what people search for
         named.append(word)
         if len(named) == SEED_WORDS:
             break
+    while named and normalize(named[-1]) in _DANGLING:
+        named.pop()
     return " ".join(named).lower()
 
 
 def seed_ideas(products: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """Queries worth typing into TikTok's search box: each product's title and its category."""
-    ideas: dict[str, dict[str, str]] = {}
+    """Queries worth typing into TikTok's search box: each product's category, which names what it
+    is, then the first words of its title."""
+    candidates: list[tuple[str, str, str]] = []
     for product in products:
         categories = product.get("categories") or []
-        candidates = [("title", _title_seed(product.get("title") or ""))]
         if categories:
-            candidates.append(("category", str(categories[-1]).strip().lower()))
-        for kind, text in candidates:
-            if len(text) >= 3 and text not in ideas:
-                ideas[text] = {"seed": text, "kind": kind, "product_id": product["product_id"]}
+            candidates.append(("category", str(categories[-1]).strip().lower(), product))
+    for product in products:
+        candidates.append(("title", _title_seed(product.get("title") or ""), product))
+    ideas: dict[str, dict[str, str]] = {}
+    for kind, text, product in candidates:
+        if len(text) >= 3 and text not in ideas:
+            ideas[text] = {"seed": text, "kind": kind, "product_id": product["product_id"]}
     return list(ideas.values())[:MAX_SEEDS]
 
 

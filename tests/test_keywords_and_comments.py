@@ -88,10 +88,17 @@ def test_seed_ideas_come_from_titles_and_categories_without_sales_words() -> Non
         ]
     )
     assert ideas == [
-        {"seed": "kem chống nắng nâng tông", "kind": "title", "product_id": "1"},
         {"seed": "kem chống nắng", "kind": "category", "product_id": "1"},
+        {"seed": "kem chống nắng nâng tông", "kind": "title", "product_id": "1"},
         {"seed": "áo thun nam", "kind": "title", "product_id": "2"},
     ]
+
+
+def test_a_seed_drops_quantities_and_does_not_end_on_a_connecting_word() -> None:
+    (idea,) = seed_ideas(
+        [{"product_id": "1", "title": "Combo 5 quần lót nữ 85kg cho", "categories": None}]
+    )
+    assert idea["seed"] == "quần lót nữ"
 
 
 @pytest.fixture
@@ -161,7 +168,7 @@ def test_a_capture_with_only_the_query_is_refused(keywords: TestClient) -> None:
 
 def test_seed_ideas_are_listed_from_collected_products(keywords: TestClient) -> None:
     ideas = keywords.get("/api/v1/keywords/seed-ideas").json()
-    assert [idea["seed"] for idea in ideas] == ["sữa rửa mặt dịu nhẹ", "sữa rửa mặt"]
+    assert [idea["seed"] for idea in ideas] == ["sữa rửa mặt", "sữa rửa mặt dịu nhẹ"]
 
 
 # Reading comments
