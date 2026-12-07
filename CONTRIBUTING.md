@@ -22,6 +22,13 @@ just test
 - Do not edit `adapters/baml_client` by hand; edit `baml_src/` and run `uv run baml-cli generate`.
 - No keys, tokens or personal data in code, tests, docs or logs.
 
+Most tests build the tables from `schema.py` and never run Alembic. `tests/test_migrations.py` covers the
+migrations: it checks there is a single head, then (when PostgreSQL is reachable through
+`AIC_AI_DATABASE_URL` and the user may create a database) runs `upgrade head`, `downgrade -1` and
+`upgrade head` on a throwaway database named after the test one with a `_migration_check` suffix, and
+compares the result with `schema.py`. Without such a database it skips with the reason. After changing
+`schema.py`, add a migration, or that test fails.
+
 ## Pull requests
 
 1. Branch from `dev`.

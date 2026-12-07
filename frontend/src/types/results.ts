@@ -70,6 +70,45 @@ export interface Post extends PostAttributes {
   ratio: number | null;
   daily_views: number[];
   flag: { reason: "low" | "falling"; action: "new_hook" | "reply_video" | "new_cover_keyword"; advice: string } | null;
+  cost: PostCost;
+}
+
+/** `vnd` is null while the spend of the project is unknown; "partial" means unpriced calls are left out. */
+export interface PostCost {
+  vnd: number | null;
+  status: "known" | "partial" | "unknown";
+  /** posts the spend of the project is split between */
+  shared_by: number;
+  views: number | null;
+  measured_early: boolean;
+  orders: number | null;
+  gmv: number | null;
+  per_1k_views: number | null;
+  per_order: number | null;
+  gmv_minus_cost: number | null;
+}
+
+export interface CostExtreme {
+  post_id: string;
+  post_url: string;
+  source_label: string;
+  platform: Platform;
+  vnd: number;
+  views: number;
+  per_1k_views: number;
+}
+
+export interface CostSummary {
+  spent_vnd: number;
+  posts: number;
+  posts_without_cost: number;
+  views: number;
+  per_1k_views: number | null;
+  unposted_outputs: number;
+  unposted_vnd: number;
+  unposted_unknown: number;
+  cheapest: CostExtreme | null;
+  dearest: CostExtreme | null;
 }
 
 export interface WinsRow {
@@ -77,6 +116,7 @@ export interface WinsRow {
   posts: number;
   median_ratio: number;
   few: boolean;
+  median_cost_per_1k_views: number | null;
 }
 
 export interface Ledger {

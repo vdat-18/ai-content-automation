@@ -21,6 +21,7 @@ from ai_content.domains.marketing.products.briefing import ContentBriefWriter
 from ai_content.domains.marketing.products.clip_check import ClipChecker
 from ai_content.domains.marketing.products.clips import VideoClient
 from ai_content.domains.marketing.products.comments import CommentService
+from ai_content.domains.marketing.products.cost_return_service import CostReturnService
 from ai_content.domains.marketing.products.costs import load_prices
 from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel
@@ -601,7 +602,27 @@ async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
     yield ResultService(
         _postgres_runtime(request).result_repository,
         MediaStore(settings.data_root / "media", _remote_media(settings)),
+        prices=load_prices(settings.config_dir / "model_prices.json"),
     )
+
+
+async def get_cost_return_service(request: Request) -> AsyncIterator[CostReturnService]:
+    """Yield the "Cost and return" card: the results ledger priced, and the finished outputs."""
+    postgres = _postgres_runtime(request)
+    settings = get_runtime_settings()
+    media = MediaStore(settings.data_root / "media", _remote_media(settings))
+    prices = load_prices(settings.config_dir / "model_prices.json")
+    results = ResultService(postgres.result_repository, media, prices=prices)
+    today = TodayService(
+        postgres.today_repository,
+        results,
+        postgres.result_repository,
+        postgres.sample_repository,
+        TrendService(postgres.trend_repository),
+        postgres.originality_repository,
+        media,
+    )
+    yield CostReturnService(results, today)
 
 
 async def get_experiment_service(request: Request) -> AsyncIterator[ExperimentService]:

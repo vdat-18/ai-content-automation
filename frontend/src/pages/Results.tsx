@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Plus, Sparkles, Trash2, Upload } from "lucide-react";
+import { BarChart3, Download, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { DUB_API } from "../hooks/useDub";
 import { LIVE_API } from "../hooks/useLive";
-import { useAccountActions, useLearnFromResults, useLedger, useResultActions } from "../hooks/useResults";
+import { RESULTS_API, useAccountActions, useLearnFromResults, useLedger, useResultActions } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
+import { money } from "../lib/money";
 import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
 import { pilotApi } from "../services/pilotApi";
@@ -15,6 +16,7 @@ import type { LiveRecord } from "../types/live";
 import type { HookType, VideoFormat } from "../types/studio";
 import type { Account, ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 import { CommentsPanel } from "./results/CommentsPanel";
+import { CostCard } from "./results/CostCard";
 
 const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"], ["live", "LIVE clip"]];
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
@@ -77,6 +79,7 @@ export function ResultsPage() {
         </section>
       )}
 
+      <CostCard />
       <WhatWins wins={ledger.data.wins} />
 
       {accounts.length > 0 && (
@@ -92,7 +95,10 @@ export function ResultsPage() {
 
       {posts.length ? (
         <section className="stack">
-          <h2>Posts</h2>
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <h2>Posts</h2>
+            <a className="btn btn-sm" href={`${RESULTS_API}/export.csv${filter ? `?account=${encodeURIComponent(filter)}` : ""}`} download><Download size={14} aria-hidden="true" />Download CSV</a>
+          </div>
           {posts.map((post) => (
             <PostCard
               key={post.post_id}
@@ -364,7 +370,7 @@ function WhatWins({ wins }: { wins: Ledger["wins"] }) {
       </div>
       <ErrorNote error={learn.error} />
       <table className="table">
-        <thead><tr><th>Attribute</th><th>Value</th><th>Posts</th><th>Median ×</th></tr></thead>
+        <thead><tr><th>Attribute</th><th>Value</th><th>Posts</th><th>Median ×</th><th>Median cost per 1,000 views</th></tr></thead>
         <tbody>
           {shown.flatMap((group) => group.rows.map((row, index) => (
             <tr key={`${group.attribute}-${row.value}`}>
@@ -372,12 +378,22 @@ function WhatWins({ wins }: { wins: Ledger["wins"] }) {
               <td>{row.value}</td>
               <td>{row.posts}{row.few && <span className="pill pill-warn" style={{ marginLeft: 8 }}>few</span>}</td>
               <td>{row.median_ratio}</td>
+              <td>{money(row.median_cost_per_1k_views)}</td>
             </tr>
           )))}
         </tbody>
       </table>
     </section>
   );
+}
+
+function costLine({ cost }: Post) {
+  if (cost.vnd === null) return "Cost unknown";
+  const parts = [`Cost ${cost.status === "partial" ? "at least " : ""}${money(cost.vnd)}${cost.shared_by > 1 ? ` (shared by ${cost.shared_by} posts)` : ""}`];
+  if (cost.per_1k_views !== null) parts.push(`${money(cost.per_1k_views)} per 1,000 views${cost.measured_early ? " (measured under 24 h)" : ""}`);
+  if (cost.per_order !== null) parts.push(`${money(cost.per_order)} per order`);
+  if (cost.gmv_minus_cost !== null) parts.push(`GMV minus cost ${money(cost.gmv_minus_cost)}`);
+  return parts.join(" · ");
 }
 
 function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
@@ -412,6 +428,7 @@ function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
         {post.search_keyword && <span className="muted">{`Keyword: ${post.search_keyword}`}</span>}
         {post.video_format && <span className="muted">{`Format: ${VIDEO_FORMATS[post.video_format].label}`}</span>}
         {post.hook_type && <span className="muted">{`Hook type: ${HOOK_TYPES[post.hook_type]}`}</span>}
+        <span className="muted">{costLine(post)}</span>
       </div>
       {post.snapshots.length > 0 && (
         <div style={{ overflowX: "auto" }}>

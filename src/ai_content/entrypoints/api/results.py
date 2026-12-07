@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import AwareDatetime, BaseModel, Field
 
 from ai_content.domains.marketing.creative_knowledge.service import CreativeKnowledgeService
 from ai_content.domains.marketing.products.briefing import HookType, VideoFormat
+from ai_content.domains.marketing.products.cost_return_service import CostReturnService
 from ai_content.domains.marketing.products.learning import learn_from_results
+from ai_content.domains.marketing.products.result_export import posts_csv
 from ai_content.domains.marketing.products.results import (
     EARLY_EXIT_COMPLETION,
     FEW_POSTS,
@@ -20,7 +22,11 @@ from ai_content.domains.marketing.products.results import (
     ResultService,
 )
 
-from .dependencies import get_creative_knowledge_service, get_result_service
+from .dependencies import (
+    get_cost_return_service,
+    get_creative_knowledge_service,
+    get_result_service,
+)
 
 router = APIRouter(prefix="/api/v1/results", tags=["results"])
 
@@ -127,6 +133,25 @@ async def ledger(
             "early_exit_completion": EARLY_EXIT_COMPLETION,
         },
     }
+
+
+@router.get("/costs")
+async def costs(service: CostReturnService = Depends(get_cost_return_service)) -> dict[str, Any]:
+    """Spend on what was posted, cost per 1,000 views, spend on outputs not posted yet."""
+    return await service.summary()
+
+
+@router.get("/export.csv")
+async def export_csv(
+    account: str | None = None, service: ResultService = Depends(get_result_service)
+) -> Response:
+    """The posts with their attributes, latest numbers, ratio to the baseline and cost, as a CSV
+    file Excel opens."""
+    return Response(
+        posts_csv((await service.ledger(account))["posts"]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="results.csv"'},
+    )
 
 
 @router.post("/learn")

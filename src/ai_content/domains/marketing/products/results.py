@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import json
 import statistics
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from itertools import pairwise
@@ -20,6 +20,7 @@ from uuid import uuid4
 
 from .briefing import HOOK_TYPES, VIDEO_FORMATS
 from .media_store import MediaStore
+from .post_costs import median_per_1k, post_cost, source_costs
 from .result_metrics import METRICS, Reading, read_export, read_labels, same_url, tiktok_video_id
 from .result_repository import CHANGEABLE, PostgresResultRepository
 
@@ -192,19 +193,20 @@ def what_wins(posts: list[dict[str, Any]]) -> list[dict[str, Any]]:
     baseline, best first; a value with fewer than 5 posts is marked as too few to trust."""
     table = []
     for key, label, value_of in _ATTRIBUTES:
-        groups: dict[str, list[float]] = defaultdict(list)
+        groups: dict[str, list[dict[str, Any]]] = defaultdict(list)
         for post in posts:
             value = value_of(post)
             if post["ratio"] is not None and value is not None:
-                groups[value].append(post["ratio"])
+                groups[value].append(post)
         rows = [
             {
                 "value": value,
-                "posts": len(ratios),
-                "median_ratio": round(statistics.median(ratios), 2),
-                "few": len(ratios) < FEW_POSTS,
+                "posts": len(members),
+                "median_ratio": round(statistics.median(p["ratio"] for p in members), 2),
+                "few": len(members) < FEW_POSTS,
+                "median_cost_per_1k_views": median_per_1k(members),
             }
-            for value, ratios in groups.items()
+            for value, members in groups.items()
         ]
         rows.sort(key=lambda row: (-row["median_ratio"], -row["posts"], row["value"]))
         table.append({"attribute": key, "label": label, "rows": rows})
@@ -216,9 +218,12 @@ def analyse(
     snapshots: list[dict[str, Any]],
     now: datetime,
     accounts: list[dict[str, Any]] | None = None,
+    sources: dict[str, dict[str, int]] | None = None,
+    posts_per_source: Counter[str] | None = None,
 ) -> dict[str, Any]:
     """Each post with its snapshots, ratio to its account's baseline (its platform's while it has
-    no account) and any warning; the baselines; and what won."""
+    no account) and any warning; the baselines; and what won. With `sources` (the spend of each
+    project, see post_costs.py) each post also gets its cost and return."""
     names = {a["account_id"]: a for a in accounts or []}
     by_post: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for snapshot in snapshots:
@@ -264,6 +269,11 @@ def analyse(
                 "ratio": ratio,
                 "daily_views": rates,
                 "flag": reason and {"reason": reason, **suggestion(post, latest, reason)},
+                **(
+                    {"cost": post_cost(post, own, sources, posts_per_source or Counter())}
+                    if sources is not None
+                    else {}
+                ),
             }
         )
     return {
@@ -291,14 +301,17 @@ class ResultService:
         repository: PostgresResultRepository,
         media: MediaStore,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        prices: dict[str, int] | None = None,
     ) -> None:
         self._repository = repository
         self._media = media
         self._now = now
+        self._prices = prices
 
     async def ledger(self, account: str | None = None) -> dict[str, Any]:
         """The ledger; `account` is an account id, or "unassigned", to show only those posts."""
         posts = await self._repository.list_posts()
+        posts_per_source = Counter(p["source_id"] for p in posts)
         if account is not None:
             posts = [p for p in posts if (p["account_id"] or "unassigned") == account]
         return analyse(
@@ -306,7 +319,15 @@ class ResultService:
             await self._repository.snapshots(),
             self._now(),
             await self._repository.list_accounts(),
+            await self.source_costs(),
+            posts_per_source,
         )
+
+    async def source_costs(self) -> dict[str, dict[str, int]] | None:
+        """Spend of every project and dub from the usage ledger; None when no prices are set."""
+        if self._prices is None:
+            return None
+        return source_costs(await self._repository.usage_by_source(), self._prices)
 
     async def accounts(self) -> list[dict[str, Any]]:
         return await self._repository.list_accounts()
