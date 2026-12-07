@@ -138,6 +138,7 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 - [docs/sample-ledger.md](docs/sample-ledger.md): free samples from sellers and the deadline to post their video.
 - [docs/originality-guard.md](docs/originality-guard.md): before a download, how much an output repeats your other outputs, and the cheapest fix.
 - [docs/results-ledger.md](docs/results-ledger.md): where each video was posted, its numbers over time and what wins on your account.
+- [docs/trend-signals.md](docs/trend-signals.md): trend rows from FastMoss, Kalodata, TikTok Creative Center and Search Insights, and the opportunity score of a product.
 - [docs/reference-corpus-and-content-plan.md](docs/reference-corpus-and-content-plan.md): the reference image library and the plan for several contents per product.
 - [frontend/DEVELOPMENT.md](frontend/DEVELOPMENT.md), [extension/README.md](extension/README.md)
 

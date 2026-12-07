@@ -29,6 +29,7 @@ from .notifications import router as notifications_router
 from .products import router as products_router
 from .results import router as results_router
 from .samples import router as samples_router
+from .trends import router as trends_router
 
 _APPLICATION_SETTINGS = ApplicationSettings()
 _OBSERVABILITY_SETTINGS = _APPLICATION_SETTINGS.observability("aicontent-api")
@@ -63,6 +64,7 @@ app.include_router(notifications_router)
 app.include_router(products_router)
 app.include_router(results_router)
 app.include_router(samples_router)
+app.include_router(trends_router)
 
 
 def _configure_cors(application: FastAPI) -> None:
