@@ -62,7 +62,7 @@ class PostChanges(BaseModel):
 
 
 class NewPost(PostChanges):
-    source_kind: Literal["video", "hook", "carousel", "reply", "dub"]
+    source_kind: Literal["video", "hook", "carousel", "reply", "silent", "dub"]
     source_id: str = Field(min_length=1, max_length=200)
     variant_id: str | None = Field(default=None, pattern=r"^(hook|reply)_\d+$")
     platform: Platform  # type: ignore[assignment]

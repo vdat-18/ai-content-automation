@@ -14,12 +14,12 @@ nhất. Đây chỉ là **cảnh báo**: nút tải không bao giờ bị khoá 
 - Meta (từ 7/2025) giảm phân phối của **cả tài khoản** khi dùng lại nội dung nhiều lần; quy định
   Douyin 2025 nêu rõ các loạt video gần giống nhau làm theo khuôn và các mạng lưới tài khoản.
 
-Ứng dụng này làm ra các bản gần giống rất rẻ: bản hook, video trả lời bình luận và bài ảnh đều dùng
+Ứng dụng này làm ra các bản gần giống rất rẻ: bản hook, video trả lời bình luận, bản im lặng và bài ảnh đều dùng
 lại clip hoặc ảnh cảnh của video chính. Vì vậy cần một bước kiểm tra.
 
 ## Kiểm tra những gì
 
-Mỗi sản phẩm làm xong (video chính, bản hook, video trả lời, bài ảnh, video lồng tiếng) được lấy
+Mỗi sản phẩm làm xong (video chính, bản hook, video trả lời, bản im lặng, bài ảnh, video lồng tiếng) được lấy
 "dấu vân tay" gồm:
 
 | Tín hiệu | Cách đo |

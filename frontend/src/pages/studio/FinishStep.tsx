@@ -8,6 +8,7 @@ import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
 import { CommentReplies } from "./CommentReplies";
 import { HookVariants } from "./HookVariants";
+import { SilentVersion } from "./SilentVersion";
 
 type Usage = { by_operation: { key: string; request_count: number }[] };
 const USED = { keyframe: "images", clip: "clips", voiceover: "voice readings" } as Record<string, string>;
@@ -112,6 +113,8 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
           </div>
 
           <HookVariants productId={productId} />
+
+          <SilentVersion productId={productId} />
 
           <CommentReplies productId={productId} />
 

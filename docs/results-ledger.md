@@ -18,7 +18,7 @@ thắng trên **chính tài khoản của bạn**. Trang: **Results** trong dash
 
 | Trường | Ý nghĩa |
 |---|---|
-| Thứ được đăng | Video sản phẩm, biến thể hook (`hook_N`), bài ảnh, video trả lời bình luận (`reply_N`) của một dự án trong studio (`product_briefs`), hoặc một video lồng tiếng (`dub_projects`) |
+| Thứ được đăng | Video sản phẩm, biến thể hook (`hook_N`), bài ảnh, video trả lời bình luận (`reply_N`), bản im lặng (`silent`) của một dự án trong studio (`product_briefs`), hoặc một video lồng tiếng (`dub_projects`) |
 | Nền tảng | `tiktok`, `facebook`, `instagram`, `youtube` |
 | Link bài, thời điểm đăng | Link là duy nhất; với TikTok, mã video trong link được giữ để khớp CSV và extension |
 | Hook | Câu mở đầu. Bỏ trống với biến thể hook: lấy từ hook đã lưu trong studio |
