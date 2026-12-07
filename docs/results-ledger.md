@@ -70,6 +70,9 @@ theo dõi mới, đơn hàng, GMV. Tất cả đều không bắt buộc. Không
   
   Không bao giờ gợi ý đăng lại đúng video cũ: nền tảng coi đó là nội dung trùng lặp.
 
+- **Học từ kết quả**: nút **Learn from results** (panel "What wins", `POST /api/v1/results/learn`) đề xuất
+  luật vào trang **AI memory** theo cách ở `docs/experiments.md`. Chỉ là đề xuất, chờ bạn duyệt.
+
 Các ngưỡng (`BASELINE_AGE`, `FEW_POSTS`, `LOW_RATIO`, `REVIEW_AGE`, `FALLING_STEPS`,
 `EARLY_EXIT_COMPLETION`) nằm trong `domains/marketing/products/results.py`.
 

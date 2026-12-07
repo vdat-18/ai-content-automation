@@ -118,6 +118,12 @@ export function RulesTab() {
                 {parts.dont && <li className="dont"><X size={14} aria-hidden="true" /> {parts.dont}</li>}
               </ul>
             ) : <p className="small">{item.content}</p>}
+            {item.evidence_refs.length > 0 && (
+              <div className="small">
+                <span className="muted">Evidence</span> {item.evidence_refs.join(" ")}
+                {item.non_conclusions.length > 0 && <p className="muted">{item.non_conclusions.join(" ")}</p>}
+              </div>
+            )}
             <div className="row">
               {waiting ? (
                 <>

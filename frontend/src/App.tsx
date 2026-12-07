@@ -11,6 +11,7 @@ const StudioPage = lazy(() => import("./pages/Studio").then((module) => ({ defau
 const MemoryPage = lazy(() => import("./pages/Memory").then((module) => ({ default: module.MemoryPage })));
 const SamplesPage = lazy(() => import("./pages/Samples").then((module) => ({ default: module.SamplesPage })));
 const ResultsPage = lazy(() => import("./pages/Results").then((module) => ({ default: module.ResultsPage })));
+const ExperimentsPage = lazy(() => import("./pages/Experiments").then((module) => ({ default: module.ExperimentsPage })));
 const TrendsPage = lazy(() => import("./pages/Trends").then((module) => ({ default: module.TrendsPage })));
 const NotificationsPage = lazy(() => import("./pages/Notifications").then((module) => ({ default: module.NotificationsPage })));
 
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="studio/:productId" element={<StudioPage />} />
           <Route path="samples" element={<SamplesPage />} />
           <Route path="results" element={<ResultsPage />} />
+          <Route path="experiments" element={<ExperimentsPage />} />
           <Route path="trends" element={<TrendsPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

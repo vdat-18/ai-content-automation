@@ -112,6 +112,7 @@ một database dùng một lần).
 - `docs/sample-ledger.md`: sổ mẫu thử nhận từ người bán và hạn đăng video.
 - `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
 - `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.
+- `docs/experiments.md`: lập kế hoạch thử một thứ (kiểu hook, kiểu video, ảnh bìa, nhạc, từ khóa), gắn các bài đã đăng và đọc kết luận thận trọng; và biến các quy luật trong kết quả thành luật chờ bạn duyệt.
 - `docs/trend-signals.md`: tín hiệu xu hướng từ FastMoss, Kalodata, TikTok Creative Center, Search Insights và điểm cơ hội của sản phẩm.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.
