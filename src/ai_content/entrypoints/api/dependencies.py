@@ -26,6 +26,7 @@ from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel
 from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.embedding import ImageEmbedder
+from ai_content.domains.marketing.products.experiments import ExperimentService
 from ai_content.domains.marketing.products.hooks import HookWriter
 from ai_content.domains.marketing.products.image_review import ReferenceImageReviewer
 from ai_content.domains.marketing.products.keyframe_check import KeyframeChecker
@@ -576,6 +577,11 @@ async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
         _postgres_runtime(request).result_repository,
         MediaStore(settings.data_root / "media", _remote_media(settings)),
     )
+
+
+async def get_experiment_service(request: Request) -> AsyncIterator[ExperimentService]:
+    postgres = _postgres_runtime(request)
+    yield ExperimentService(postgres.experiment_repository, postgres.result_repository)
 
 
 async def get_trend_service(request: Request) -> AsyncIterator[TrendService]:

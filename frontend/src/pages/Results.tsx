@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Plus, Trash2, Upload } from "lucide-react";
+import { BarChart3, Plus, Sparkles, Trash2, Upload } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { DUB_API } from "../hooks/useDub";
-import { useResultActions, useLedger } from "../hooks/useResults";
+import { useLearnFromResults, useResultActions, useLedger } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
 import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
+import { pilotApi } from "../services/pilotApi";
 import type { DubRecord } from "../types/dub";
 import type { HookType, VideoFormat } from "../types/studio";
 import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
@@ -241,12 +243,28 @@ function ImportCsv({ run, busy, report, error }: { run: (csv: string) => void; b
 }
 
 function WhatWins({ wins }: { wins: Ledger["wins"] }) {
+  const learn = useLearnFromResults();
+  const rules = useQuery({ queryKey: ["creative-knowledge"], queryFn: ({ signal }) => pilotApi.creativeKnowledge(undefined, signal) });
+  const waiting = (rules.data?.items ?? []).filter((item) => item.status === "proposed" && item.source_refs.some((ref) => ref.startsWith("results:"))).length;
   const shown = wins.filter((group) => group.rows.length);
   if (!shown.length) return null;
+  const report = learn.data;
   return (
     <section className="card stack" style={{ padding: 18 }}>
       <h2>What wins on your account</h2>
       <p className="small muted">Median of each post's views divided by your usual views: above 1 beats your usual result. Groups marked "few" have too few posts to trust yet.</p>
+      <div className="row">
+        <button className="btn btn-sm" disabled={learn.isPending} onClick={() => learn.mutate()}><Sparkles size={14} aria-hidden="true" />Learn from results</button>
+        <span className="small muted">
+          {report && report.created + report.refreshed + report.decided === 0
+            ? "No clear pattern yet: a pattern needs 5 posts of at least 2 products and a clear gap. "
+            : report ? `${report.created} new, ${report.refreshed} updated. ` : ""}
+          {waiting > 0
+            ? <>{`${waiting} proposed ${waiting === 1 ? "rule waits" : "rules wait"} for your OK in `}<Link to="/memory">AI memory</Link>. They are patterns in past posts, not proof.</>
+            : "Proposed rules wait for your OK in AI memory; nothing is used before you approve it."}
+        </span>
+      </div>
+      <ErrorNote error={learn.error} />
       <table className="table">
         <thead><tr><th>Attribute</th><th>Value</th><th>Posts</th><th>Median ×</th></tr></thead>
         <tbody>

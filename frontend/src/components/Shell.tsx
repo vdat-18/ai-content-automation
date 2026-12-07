@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Bell, CalendarCheck, Film, Home, Menu, Mic, Moon, Package, PackageCheck, Sparkles, Sun, TrendingUp } from "lucide-react";
+import { BarChart3, Bell, CalendarCheck, Film, FlaskConical, Home, Menu, Mic, Moon, Package, PackageCheck, Sparkles, Sun, TrendingUp } from "lucide-react";
 import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useNotifications } from "../hooks/useNotifications";
@@ -15,6 +15,7 @@ const NAV = [
   { to: "/dub", label: "Dub video", icon: Mic, end: false },
   { to: "/samples", label: "Samples", icon: PackageCheck, end: false },
   { to: "/results", label: "Results", icon: BarChart3, end: false },
+  { to: "/experiments", label: "Experiments", icon: FlaskConical, end: false },
   { to: "/trends", label: "Trends", icon: TrendingUp, end: false },
   { to: "/memory", label: "AI memory", icon: Sparkles, end: false },
 ];

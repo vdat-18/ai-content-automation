@@ -7,7 +7,9 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field
 
+from ai_content.domains.marketing.creative_knowledge.service import CreativeKnowledgeService
 from ai_content.domains.marketing.products.briefing import HookType, VideoFormat
+from ai_content.domains.marketing.products.learning import learn_from_results
 from ai_content.domains.marketing.products.results import (
     EARLY_EXIT_COMPLETION,
     FEW_POSTS,
@@ -18,7 +20,7 @@ from ai_content.domains.marketing.products.results import (
     ResultService,
 )
 
-from .dependencies import get_result_service
+from .dependencies import get_creative_knowledge_service, get_result_service
 
 router = APIRouter(prefix="/api/v1/results", tags=["results"])
 
@@ -110,6 +112,16 @@ async def ledger(service: ResultService = Depends(get_result_service)) -> dict[s
             "early_exit_completion": EARLY_EXIT_COMPLETION,
         },
     }
+
+
+@router.post("/learn")
+async def learn(
+    service: ResultService = Depends(get_result_service),
+    knowledge: CreativeKnowledgeService = Depends(get_creative_knowledge_service),
+) -> dict[str, int]:
+    """Propose creative rules from the patterns in the ledger; a person approves them in the AI
+    memory page. Running it again adds no duplicates."""
+    return await learn_from_results((await service.ledger())["posts"], knowledge)
 
 
 @router.post("/posts", status_code=201)

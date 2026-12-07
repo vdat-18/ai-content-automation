@@ -14,6 +14,9 @@ from ai_content.domains.marketing.creative_knowledge.repositories import (
 )
 from ai_content.domains.marketing.products.capture_repository import PostgresCaptureRepository
 from ai_content.domains.marketing.products.dub_repository import PostgresDubRepository
+from ai_content.domains.marketing.products.experiment_repository import (
+    PostgresExperimentRepository,
+)
 from ai_content.domains.marketing.products.originality_repository import (
     PostgresOriginalityRepository,
 )
@@ -85,6 +88,10 @@ def originality_repository() -> PostgresOriginalityRepository:
 
 def result_repository() -> PostgresResultRepository:
     return PostgresResultRepository(_engine())
+
+
+def experiment_repository() -> PostgresExperimentRepository:
+    return PostgresExperimentRepository(_engine())
 
 
 def trend_repository() -> PostgresTrendRepository:

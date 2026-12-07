@@ -80,6 +80,15 @@ export type NewPost = Partial<PostAttributes> & Pick<PostAttributes, "platform" 
   variant_id?: string;
 };
 
+export interface LearnReport {
+  created: number;
+  refreshed: number;
+  /** patterns whose rule was already approved, rejected or turned off */
+  decided: number;
+  /** result-based rules waiting for approval */
+  waiting: number;
+}
+
 export interface ImportReport {
   matched_columns: Record<string, string>;
   ignored_columns: string[];

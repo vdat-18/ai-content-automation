@@ -1,11 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteJson, getJson, postJson } from "../services/http";
-import type { ImportReport, Ledger, Metrics, NewPost, Post } from "../types/results";
+import type { ImportReport, LearnReport, Ledger, Metrics, NewPost, Post } from "../types/results";
 
 export const RESULTS_API = "/api/v1/results";
 
 export const useLedger = () =>
   useQuery({ queryKey: ["results"], queryFn: ({ signal }) => getJson<Ledger>(RESULTS_API, signal) });
+
+export function useLearnFromResults() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: () => postJson<LearnReport>(`${RESULTS_API}/learn`),
+    onSuccess: () => void client.invalidateQueries({ queryKey: ["creative-knowledge"] }),
+  });
+}
 
 export function useResultActions() {
   const client = useQueryClient();

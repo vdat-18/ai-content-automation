@@ -309,6 +309,67 @@ planned_posts = Table(
 )
 Index("ix_planned_posts_planned_at", planned_posts.c.planned_at)
 
+# A test of one attribute of a product's videos: 2-4 variants, each judged by the posts linked to it
+experiments = Table(
+    "experiments",
+    metadata,
+    Column("experiment_id", Text, primary_key=True),
+    Column("product_id", Text, nullable=False),
+    # hook_type, video_format, cover, music or search_keyword
+    Column("attribute", Text, nullable=False),
+    Column("hypothesis", Text, nullable=False),
+    Column("platform", Text, nullable=False),
+    Column("starts_on", Date),
+    *_timestamps(),
+    CheckConstraint(
+        "attribute IN ('hook_type', 'video_format', 'cover', 'music', 'search_keyword')",
+        name="valid_attribute",
+    ),
+    CheckConstraint(
+        "platform IN ('tiktok', 'facebook', 'instagram', 'youtube')", name="valid_platform"
+    ),
+    schema="marketing",
+)
+
+experiment_variants = Table(
+    "experiment_variants",
+    metadata,
+    Column("variant_id", Text, primary_key=True),
+    Column(
+        "experiment_id",
+        Text,
+        ForeignKey("marketing.experiments.experiment_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("position", Integer, nullable=False),
+    # The value of the attribute this variant tests (a hook type, "music", a keyword...)
+    Column("label", Text, nullable=False),
+    # The planned output: hook_2, silent, a cover name... or empty while it is still to make
+    Column("output", Text, nullable=False, server_default=sql_text("''")),
+    UniqueConstraint("experiment_id", "label"),
+    schema="marketing",
+)
+
+# A post belongs to at most one variant
+experiment_posts = Table(
+    "experiment_posts",
+    metadata,
+    Column(
+        "post_id",
+        Text,
+        ForeignKey("marketing.published_posts.post_id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column(
+        "variant_id",
+        Text,
+        ForeignKey("marketing.experiment_variants.variant_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    schema="marketing",
+)
+Index("ix_experiment_posts_variant", experiment_posts.c.variant_id)
+
 # Rows the extension read from a product research tool or a TikTok trend page, as the page showed
 # them (raw) and as numbers; the tools' numbers are estimates
 trend_signals = Table(
@@ -618,6 +679,9 @@ __all__ = [
     "published_posts",
     "post_metrics",
     "planned_posts",
+    "experiments",
+    "experiment_variants",
+    "experiment_posts",
     "trend_signals",
     "trend_settings",
     "keyword_suggestions",

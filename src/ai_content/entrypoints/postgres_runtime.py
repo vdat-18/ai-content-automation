@@ -8,6 +8,9 @@ from ai_content.domains.marketing.creative_knowledge.repositories import (
 from ai_content.domains.marketing.creative_knowledge.service import CreativeKnowledgeService
 from ai_content.domains.marketing.products.capture_repository import PostgresCaptureRepository
 from ai_content.domains.marketing.products.dub_repository import PostgresDubRepository
+from ai_content.domains.marketing.products.experiment_repository import (
+    PostgresExperimentRepository,
+)
 from ai_content.domains.marketing.products.originality_repository import (
     PostgresOriginalityRepository,
 )
@@ -37,6 +40,7 @@ class PostgresRuntimeContainer:
         self.sample_repository = PostgresSampleRepository(engine)
         self.originality_repository = PostgresOriginalityRepository(engine)
         self.result_repository = PostgresResultRepository(engine)
+        self.experiment_repository = PostgresExperimentRepository(engine)
         self.trend_repository = PostgresTrendRepository(engine)
         self.capture_repository = PostgresCaptureRepository(engine)
         self.today_repository = PostgresTodayRepository(engine)
