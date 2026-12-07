@@ -35,11 +35,12 @@ KIND_LABELS = {
     "hook": "Hook variant",
     "carousel": "Photo post",
     "reply": "Reply video",
+    "silent": "Silent version",
     "dub": "Dubbed video",
 }
 # Outputs whose opening can be remade from the same clips, and those a reply video can follow
 _HOOK_KINDS = frozenset({"video", "hook"})
-_PROJECT_KINDS = frozenset({"video", "hook", "carousel", "reply"})
+_PROJECT_KINDS = frozenset({"video", "hook", "carousel", "reply", "silent"})
 _VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_"}
 
 

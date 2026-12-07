@@ -116,6 +116,7 @@ from .repositories import ProductRepository
 from .reviews import MAX_REVIEW_CHARS, ReviewMiner, checked_themes, split_reviews
 from .shortening import VoiceShortener, words_that_fit
 from .shot_alignment import ShotAligner
+from .silent import SILENT_VARIANT, scene_cue, scene_text
 from .speech import (
     DEFAULT_VOICE,
     MAX_SPEEDUP,
@@ -281,6 +282,14 @@ def _replies_file(product_id: str) -> str:
 # The same video with the voice and sound effects but no background music, so the music can be
 # picked in TikTok, from its Commercial Music Library for a business account
 NO_MUSIC_VIDEO = "video_no_music.mp4"
+# The silent version in the posting zip, and the posting step that says when to post it
+SILENT_ZIP_NAME = "video_silent.mp4"
+SILENT_ZIP_NO_MUSIC = "video_silent_no_music.mp4"
+SILENT_STEP = (
+    f"Bản im lặng ({SILENT_ZIP_NAME}) không có giọng đọc, chỉ có chữ và nhạc, cho người xem tắt "
+    "tiếng. Nó dùng lại các clip của video chính: đăng vào ngày khác, đừng đăng cả hai trong cùng "
+    "một ngày."
+)
 
 
 def video_folder(product_id: str, variant: str = "") -> str:
@@ -1969,11 +1978,14 @@ class ProductCatalogService:
         variant: str = "",
         hook: str = "",
         lines: dict[int, str] | None = None,
+        silent: bool = False,
     ) -> str | None:
         """Stitch the ready clips of approved shots, in story order, into one mp4.
 
         A hook variant says and shows `hook` in place of the opening line, in its own folder. A
-        reply shows only the shots in `lines`, each saying and showing its line there.
+        reply shows only the shots in `lines`, each saying and showing its line there. A silent
+        version has no voice: each shot shows its text (see silent.scene_text) for as long as it
+        lasts in the main video.
 
         Captions are only burned into the picture when asked for, since the text can cover the
         product. They show the voice-over words as they are spoken; a shot whose voice-over was
@@ -1991,11 +2003,14 @@ class ProductCatalogService:
         spoken_texts: list[str] = []
         scripts: list[tuple[int, str]] = []  # per part: its shot number and what the voice says
         where = video_folder(product_id, variant)
-        made = (await self._read_json(media_root, f"{where}/voiceover.json")) or {}
+        timing = video_folder(product_id) if silent else where
+        made = (await self._read_json(media_root, f"{timing}/voiceover.json")) or {}
         heard = made.get("speech_seconds") or {}
         held = made.get("shot_seconds") or {}
         word_times = made.get("word_starts") or {}
-        caption_width = caption_measure(caption_font())
+        font = caption_font()
+        caption_width = caption_measure(font)
+        scene_texts: list[str] = []
         for index, shot in enumerate(shots):
             if keyframes.get(index, {}).get("status") != "approved":
                 continue
@@ -2015,14 +2030,23 @@ class ProductCatalogService:
             local = await self.media(media_root).fetch(clip["video_path"])
             if local is None:
                 raise StitchUnavailable(f"The clip file for shot {index + 1} is missing")
-            cues = tuple(
-                spoken_cues(
-                    str(shot.get("voiceover") or ""),
-                    heard.get(str(index), 0),
-                    word_times.get(str(index)) or (),
-                    caption_width,
+            if silent:
+                headline, body = scene_text(shot, shot_seconds(duration))
+                scene_texts.append(" ".join(filter(None, (headline, body))))
+                cues = (
+                    (scene_cue(headline, body, shot_seconds(duration), font),)
+                    if headline and font is not None
+                    else ()
                 )
-            )
+            else:
+                cues = tuple(
+                    spoken_cues(
+                        str(shot.get("voiceover") or ""),
+                        heard.get(str(index), 0),
+                        word_times.get(str(index)) or (),
+                        caption_width,
+                    )
+                )
             closer = (
                 zoom_windows(
                     str(shot.get("voiceover") or "").split(),
@@ -2033,7 +2057,9 @@ class ProductCatalogService:
                 else ()
             )
             parts.append(
-                StitchClip(local, duration, caption, cues if captions else (), zoom=closer)
+                StitchClip(
+                    local, duration, caption, cues if captions or silent else (), zoom=closer
+                )
             )
             spoken_texts.append(f"{shot.get('voiceover') or ''} {shot.get('on_screen_text') or ''}")
             scripts.append((index, str(shot.get("voiceover") or "")))
@@ -2044,7 +2070,6 @@ class ProductCatalogService:
         voice = find_voiceover(media_root, product_id, variant)
         shown: list[list[str]] = [[] for _ in parts]
         with tempfile.TemporaryDirectory() as scratch:
-            font = caption_font()
             detail = await self._repository.get_detail(product_id) if stickers else None
             if detail and font is not None:
                 lines = sticker_lines(detail)
@@ -2092,6 +2117,7 @@ class ProductCatalogService:
                 "stickers": [kind for kinds in shown for kind in kinds],
                 "disclosure": {"ai_mark": True, "ad_label": ad_label},
                 "hook": hook,
+                **({"texts": scene_texts} if silent else {}),
                 "seconds": round(sum(shot_seconds(p.duration) for p in parts), 1),
                 "clip_attempts": used,
                 "voice": await self._read_json(media_root, f"{where}/voiceover.json"),
@@ -2246,6 +2272,32 @@ class ProductCatalogService:
             variant=hook_id,
             hook=hook["text"],
         )
+
+    async def build_silent_video(self, product_id: str, media_root: Path) -> str | None:
+        """Make the silent version from the clips already made: no voice, each scene shows its
+        on-screen text and a short form of its voice-over, over the licensed music (and kept
+        without it, like the main video). No clip is filmed and nothing is read aloud. It has no
+        price stickers, so the stickers never sit on its text."""
+        if await self._repository.get_brief(product_id) is None:
+            return None
+        if await self._read_json(media_root, f"{video_folder(product_id)}/video.json") is None:
+            raise KeyframeUnavailable(
+                "Make the main video first; the silent version reuses its clips"
+            )
+        if caption_font() is None:
+            raise KeyframeUnavailable("No font that draws Vietnamese was found (AIC_CAPTION_FONT)")
+        return await self.build_video(product_id, media_root, variant=SILENT_VARIANT, silent=True)
+
+    async def silent_version(self, product_id: str, media_root: Path) -> dict[str, Any]:
+        """Whether the silent version is made, and the text of each of its scenes."""
+        where = video_folder(product_id, SILENT_VARIANT)
+        built = await self._read_json(media_root, f"{where}/video.json") or {}
+        return {
+            "built": await self.media(media_root).exists(f"{where}/video.mp4"),
+            "built_at": built.get("built_at"),
+            "texts": built.get("texts") or [],
+            "music_track": built.get("music_track"),
+        }
 
     async def _reply_shots(self, product_id: str, media_root: Path) -> list[int]:
         """The approved shots, in story order, whose clip is ready and shows no one speaking: a
@@ -2644,6 +2696,11 @@ class ProductCatalogService:
             return None
         plain = await self.video_file(product_id, media_root, music=False)
         cover = await self.media(media_root).fetch(f"{video_folder(product_id)}/cover.jpg")
+        silent = await self.video_file(product_id, media_root, SILENT_VARIANT)
+        silent_plain = await self.video_file(product_id, media_root, SILENT_VARIANT, music=False)
+        silent_cover = await self.media(media_root).fetch(
+            f"{video_folder(product_id, SILENT_VARIANT)}/cover.jpg"
+        )
         tiktok = "\n\n---\n\n".join(package["captions"]) + "\n\n" + " ".join(package["hashtags"])
         if package.get("search_keyword"):
             tiktok = (
@@ -2653,6 +2710,8 @@ class ProductCatalogService:
             )
         steps = list(package.get("checklist") or posting_checklist())
         steps += package.get("cross_post_checklist") or []
+        if silent is not None:
+            steps.append(SILENT_STEP)
         steps += notes
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
@@ -2661,6 +2720,12 @@ class ProductCatalogService:
                 archive.write(plain, NO_MUSIC_VIDEO)
             if cover is not None:
                 archive.write(cover, "cover.jpg")
+            if silent is not None:
+                archive.write(silent, SILENT_ZIP_NAME)
+            if silent_plain is not None and silent_plain != silent:
+                archive.write(silent_plain, SILENT_ZIP_NO_MUSIC)
+            if silent is not None and silent_cover is not None:
+                archive.write(silent_cover, "cover_silent.jpg")
             archive.writestr("tiktok.txt", tiktok + "\n")
             if "facebook" in package:
                 archive.writestr("facebook.txt", package["facebook"]["caption"] + "\n")
@@ -2674,7 +2739,7 @@ class ProductCatalogService:
 
     async def originality_drafts(self, product_id: str, media_root: Path) -> list[OutputDraft]:
         """Every finished output of the product this project is for, in each of its projects:
-        the main video, its hook variants and replies, and the photo post."""
+        the main video, its hook variants, replies and silent version, and the photo post."""
         product = product_of(product_id)
         store = self.media(media_root)
         drafts = []
@@ -2687,7 +2752,7 @@ class ProductCatalogService:
             saved = await self._read_json(media_root, _replies_file(project)) or {}
             answers = {r["id"]: r["answer"] for r in saved.get("replies") or []}
             hooks = [h["id"] for h in await self.hooks(project, media_root)]
-            for variant in ["", *hooks, *answers]:
+            for variant in ["", *hooks, *answers, SILENT_VARIANT]:
                 where = video_folder(project, variant)
                 built = await self._read_json(media_root, f"{where}/video.json")
                 video = await store.fetch(f"{where}/video.mp4") if built else None
@@ -2697,9 +2762,20 @@ class ProductCatalogService:
                 used = sorted(int(index) for index in attempts if int(index) < len(shots))
                 said = [str(shots[index].get("voiceover") or "") for index in used]
                 opening = str(shots[used[0]].get("on_screen_text") or "") if used else ""
-                kind = "reply" if variant in answers else "hook" if variant else "video"
+                kind = (
+                    "reply"
+                    if variant in answers
+                    else "silent"
+                    if variant == SILENT_VARIANT
+                    else "hook"
+                    if variant
+                    else "video"
+                )
                 if kind == "hook" and said:
                     said[0] = opening = str(built.get("hook") or "")
+                if kind == "silent":  # what it says is its text on screen
+                    said = [str(text) for text in built.get("texts") or []]
+                    opening = said[0] if said else ""
                 if kind == "reply":
                     said, opening = [answers[variant]], ""
                 drafts.append(

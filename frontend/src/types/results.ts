@@ -1,5 +1,5 @@
 export type Platform = "tiktok" | "facebook" | "instagram" | "youtube";
-export type SourceKind = "video" | "hook" | "carousel" | "reply" | "dub";
+export type SourceKind = "video" | "hook" | "carousel" | "reply" | "silent" | "dub";
 
 export interface Metrics {
   views: number | null;

@@ -9,7 +9,7 @@ import { getJson } from "../services/http";
 import type { DubRecord } from "../types/dub";
 import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 
-const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["dub", "Dubbed video"]];
+const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"]];
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
 const METRICS: [keyof Metrics, string][] = [
   ["views", "Views"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"],

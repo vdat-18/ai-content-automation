@@ -60,7 +60,7 @@ class OutputDraft:
     """A finished output as its maker sees it, before its fingerprint is taken."""
 
     output_id: str  # "video:<project>", "video:<project>/hook_1", "photos:<project>", "dub:<id>"
-    kind: str  # video, hook, reply, photos or dub
+    kind: str  # video, hook, reply, silent, photos or dub
     group_id: str  # the project or dub it belongs to
     title: str
     files: tuple[Path, ...]  # the video, or the slides in order
@@ -191,6 +191,7 @@ def display_name(fingerprint: dict[str, Any]) -> str:
         "video": f"video “{title}”",
         "hook": f"bản hook {number} của “{title}”",
         "reply": f"video trả lời {number} của “{title}”",
+        "silent": f"bản im lặng của “{title}”",
         "photos": f"bài ảnh “{title}”",
         "dub": f"video lồng tiếng “{title}”",
     }[fingerprint["kind"]]

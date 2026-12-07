@@ -46,6 +46,7 @@ from ai_content.domains.marketing.products.service import (
     KeyframeUnavailable,
     ProductCatalogService,
 )
+from ai_content.domains.marketing.products.silent import SILENT_VARIANT
 from ai_content.platform.notifications import Notification
 
 from .dependencies import (
@@ -1009,6 +1010,68 @@ async def hook_video(
     )
 
 
+@router.get("/{product_id}/silent")
+async def silent_version(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Whether the silent version is made, with the text of each scene and its music."""
+    return await service.silent_version(product_id, _media_root())
+
+
+@router.post("/{product_id}/silent/video")
+async def build_silent_video(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, str]:
+    """Make the silent version from the clips already made: text and music, no voice. It makes
+    no video or voice call."""
+    try:
+        path = await service.build_silent_video(product_id, _media_root())
+    except (KeyframeUnavailable, StitchUnavailable) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if path is None:
+        raise HTTPException(status_code=404, detail="No brief for this product")
+    return {"video": f"/api/v1/products/{product_id}/silent/video"}
+
+
+@router.get("/{product_id}/silent/video")
+async def silent_video(
+    product_id: str,
+    download: bool = False,
+    music: bool = True,  # false: the same video without the background music, so no sound
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> FileResponse:
+    path = await service.video_file(product_id, _media_root(), SILENT_VARIANT, music=music)
+    if path is None:
+        raise HTTPException(status_code=404, detail="The silent version is not made yet")
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "no-cache"},
+        filename=f"{product_id}_silent{'' if music else '_no_music'}.mp4" if download else None,
+    )
+
+
+@router.get("/{product_id}/silent/cover")
+async def silent_cover(
+    product_id: str,
+    download: bool = False,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> FileResponse:
+    path = await service.media(_media_root()).fetch(
+        f"videos/{product_id}/{SILENT_VARIANT}/cover.jpg"
+    )
+    if path is None:
+        raise HTTPException(status_code=404, detail="The silent version is not made yet")
+    return FileResponse(
+        path,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-cache"},
+        filename=f"{product_id}_silent.jpg" if download else None,
+    )
+
+
 class ReplyRequest(BaseModel):
     # the question pasted from a comment; @names and phone numbers are taken out before use
     comment: str = Field(min_length=1, max_length=2_000)
@@ -1145,12 +1208,13 @@ async def _originality(
 @router.get("/{product_id}/originality")
 async def originality(
     product_id: str,
-    output: str = Query("video", pattern=r"^(video|photos|hook_\d+|reply_\d+)$"),
+    output: str = Query("video", pattern=r"^(video|photos|silent|hook_\d+|reply_\d+)$"),
     service: ProductCatalogService = Depends(get_product_catalog_service),
     guard: OriginalityGuard = Depends(get_originality_guard),
 ) -> dict[str, Any]:
-    """How much an output (the video, a hook variant, a reply or the photo post) repeats the
-    user's other outputs, with what to change. A warning shown before download, never a block."""
+    """How much an output (the video, a hook variant, a reply, the silent version or the photo
+    post) repeats the user's other outputs, with what to change. A warning shown before download,
+    never a block."""
     try:
         result = await _originality(service, guard, product_id, output)
     except OriginalityUnavailable as error:

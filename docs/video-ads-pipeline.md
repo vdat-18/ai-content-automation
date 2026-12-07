@@ -208,6 +208,45 @@ up in a `music_licences.json` beside it). The build logs a warning for a track w
 The source of `default_bgm.wav` is not known, so it is marked `unknown`: post the version without
 music until a track with a known licence replaces it.
 
+### Bản im lặng (chữ và nhạc, không giọng đọc)
+
+Nhiều người lướt TikTok khi tắt tiếng. Trong 13.788 video TikTok Shop (Virlo, số liệu mô tả, không
+phải thí nghiệm), video "im lặng" có chữ trên màn hình và nhạc có trung vị 2.003 lượt xem, so với 634
+của video cận cảnh sản phẩm và 1.037 của video nói trước camera. Vì vậy, khi video chính đã làm xong,
+bước Hoàn tất có thể làm thêm một **bản im lặng** từ chính các clip đó.
+
+- `POST /products/{id}/silent/video` làm bản im lặng; `GET /products/{id}/silent` cho biết đã làm
+  chưa, chữ của từng cảnh và bản nhạc; `GET /products/{id}/silent/video?download=true` tải về thành
+  `<id>_silent.mp4` (`&music=false`: `<id>_silent_no_music.mp4`). Chưa có video chính thì trả 409.
+- **Không tốn tiền gọi model**: không gọi video, không đọc giọng, không gọi AI viết chữ. Chữ được làm
+  bằng code từ kịch bản đã duyệt (`silent.py`).
+- Mỗi cảnh hiện suốt cảnh: **dòng chính** là chữ trên màn hình (`on_screen_text`) của cảnh, màu hổ
+  phách, cỡ chữ của phụ đề (88 px); **dòng phụ** màu trắng, nhỏ hơn (66 px, tối đa 3 dòng) là bản
+  ngắn của lời đọc: lấy trọn câu vừa đủ, nếu câu đầu quá dài thì cắt ở dấu phẩy cuối cùng (khi còn
+  ít nhất nửa) hoặc thêm "…". Tổng số chữ không quá số chữ đọc kịp trong thời lượng cảnh (3 chữ mỗi
+  giây, dòng phụ tối đa 12 chữ). Lời đọc được viết lại theo cách viết thường gặp (phom → form,
+  cốt-tông → cotton). Cảnh không có chữ trên màn hình thì lấy bản ngắn của lời đọc làm dòng chính;
+  dòng phụ chỉ lặp lại dòng chính thì bỏ.
+- **Vùng an toàn**: khối chữ canh giữa, rộng tối đa 840 px nên chừa 120 px mỗi bên (tránh cột nút của
+  TikTok bên phải) và kết thúc ở dòng 1310 px như phụ đề (trên phần chữ và nút TikTok vẽ ở dưới). Chữ
+  có viền tối và bóng để đọc được trên nền sáng. Bản im lặng không dán nhãn giá (sticker), để nhãn
+  không đè lên chữ.
+- Mỗi cảnh dài bằng cảnh đó trong video chính (lấy `shot_seconds` từ `voiceover.json` của video
+  chính), nên hai video dài như nhau. Vẫn có rung tay, chỉnh màu, dấu AI trong tệp, chữ
+  "Quảng cáo" ở góc trên bên phải và ảnh bìa riêng có chữ (`GET /products/{id}/silent/cover`).
+- Nhạc nền là bản nhạc có giấy phép như video chính (`config/music_licences.json`, `music_track`
+  trong `video.json`); bản không nhạc (`video_no_music.mp4`) cũng được giữ, khi đó video không có
+  tiếng: đăng rồi chọn nhạc trong Thư viện nhạc thương mại của TikTok.
+- Tệp nằm trong `videos/<id>/silent/` (`video.json` có thêm `texts`, chữ của từng cảnh). Làm lại thì
+  ghi đè.
+- Gói đăng bài `post-package.zip` có thêm `video_silent.mp4`, `video_silent_no_music.mp4` và
+  `cover_silent.jpg` khi đã làm,
+  và danh sách việc cần làm thêm một bước: đăng bản im lặng vào ngày khác với video chính.
+- Kiểm tra trùng lặp coi bản im lặng là một loại riêng (`silent`, mã `video:<id>/silent`, chữ trên
+  màn hình thay cho lời đọc). Vì dùng lại đủ clip của video chính nên thường ra "gần giống" video
+  chính: đừng đăng cả hai trên cùng tài khoản trong cùng ngày. Sổ kết quả nhận `source_kind`
+  `silent` (không có `variant_id`) để so bản im lặng với video có giọng.
+
 ### Search phrase and posting on other platforms
 
 Search is a growing way shoppers find videos on TikTok, and creators who rank put the same buyer

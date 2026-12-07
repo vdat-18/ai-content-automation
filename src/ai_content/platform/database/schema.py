@@ -198,7 +198,9 @@ output_fingerprints = Table(
     Column("hook", Text, nullable=False, server_default=sql_text("''")),  # normalized
     Column("frames", JSONB, nullable=False),  # 64-bit difference hashes, one per second, hex
     *_timestamps(),
-    CheckConstraint("kind IN ('video', 'hook', 'reply', 'photos', 'dub')", name="valid_kind"),
+    CheckConstraint(
+        "kind IN ('video', 'hook', 'reply', 'silent', 'photos', 'dub')", name="valid_kind"
+    ),
     schema="marketing",
 )
 
@@ -206,8 +208,8 @@ published_posts = Table(
     "published_posts",
     metadata,
     Column("post_id", Text, primary_key=True),
-    # What was posted: a studio project (its video, a hook variant, its photo post or a reply
-    # video) or a dub; checked when the post is added
+    # What was posted: a studio project (its video, a hook variant, its photo post, a reply video
+    # or its silent version) or a dub; checked when the post is added
     Column("source_kind", Text, nullable=False),
     Column("source_id", Text, nullable=False),
     Column("variant_id", Text),
@@ -224,7 +226,8 @@ published_posts = Table(
     *_timestamps(),
     UniqueConstraint("post_url"),
     CheckConstraint(
-        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'dub')", name="valid_source_kind"
+        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub')",
+        name="valid_source_kind",
     ),
     CheckConstraint(
         "platform IN ('tiktok', 'facebook', 'instagram', 'youtube')", name="valid_platform"
