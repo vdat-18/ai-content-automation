@@ -9,6 +9,7 @@ export type Shot = {
 };
 export type ReviewTheme = { kind: string; label: string; quotes: string[]; mentions: number; angle: string; hook: string; flags: string[] };
 export type ReviewInsights = { mined_at: string; reviews: number; themes: ReviewTheme[] };
+export type PhotoPostInfo = { made_at: string; slides: number; flagged: string[] };
 export type HookOption = { id: string; angle: string; text: string; built: boolean };
 export type PostPackage = { captions: string[]; hashtags: string[]; product_url: string; ai_label_reminder?: string; flagged?: { where: string; words: string[] }[]; checklist?: string[] };
 export type Brief = {

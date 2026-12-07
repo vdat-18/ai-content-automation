@@ -921,6 +921,57 @@ async def hook_video(
     )
 
 
+@router.post("/{product_id}/photos")
+async def build_photo_post(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Make the slides of a photo post from the approved scene images; no video call."""
+    try:
+        post = await service.build_photo_post(product_id, _media_root())
+    except KeyframeUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if post is None:
+        raise HTTPException(status_code=404, detail="No brief for this product")
+    return post
+
+
+@router.get("/{product_id}/photos")
+async def photo_post(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any] | None:
+    return await service.photo_post(product_id, _media_root())
+
+
+@router.get("/{product_id}/photos.zip")
+async def photo_zip(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> Response:
+    """The slides in order, the caption and the posting checklist."""
+    content = await service.photo_zip(product_id, _media_root())
+    if content is None:
+        raise HTTPException(status_code=404, detail="No photo post yet")
+    return Response(
+        content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{product_id}_photos.zip"'},
+    )
+
+
+@router.get("/{product_id}/photos/{number}")
+async def photo_slide(
+    product_id: str,
+    number: int = PathParam(ge=1, le=10),
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> FileResponse:
+    path = await service.media(_media_root()).fetch(f"photos/{product_id}/slide_{number}.jpg")
+    if path is None:
+        raise HTTPException(status_code=404, detail="No such slide")
+    return FileResponse(path, media_type="image/jpeg", headers={"Cache-Control": "no-cache"})
+
+
 @router.get("/{product_id}/cover")
 async def cover_image(
     product_id: str,

@@ -6,6 +6,7 @@ import { Empty, ErrorNote, Skeleton } from "../components/ui";
 import { useBrief, useKeyframes, usePipeline, useProducts, useSelections, useVideoInfo } from "../hooks/useStudio";
 import { doneSteps, friendlyStep, productOf, STEPS, suggestedStep, type StepId } from "../lib/studio";
 import { FinishStep } from "./studio/FinishStep";
+import { PhotoPost } from "./studio/PhotoPost";
 import { IdeaStep } from "./studio/IdeaStep";
 import { ImagesStep } from "./studio/ImagesStep";
 import { Working } from "./studio/Working";
@@ -78,6 +79,7 @@ export function StudioPage() {
         <>
           <ImagesStep productId={productId} record={record} frames={frames} run={pipeline.data} hasVideo={hasVideo} />
           {frames.length > 0 && <FinishStep productId={productId} record={record} hasVideo={hasVideo} />}
+          {frames.filter((frame) => frame.status === "approved").length >= 2 && <PhotoPost productId={productId} />}
         </>
       ) : null}
     </div>

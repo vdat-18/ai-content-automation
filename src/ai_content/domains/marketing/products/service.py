@@ -9,6 +9,7 @@ import re
 import tempfile
 import unicodedata
 import uuid
+import zipfile
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -44,6 +45,7 @@ from .briefing import (
     reference_search_text,
 )
 from .captions import spoken_cues
+from .carousel import MAX_SLIDES, MIN_SLIDES, render_slide
 from .clip_check import ClipChecker
 from .clips import (
     CLIP_SECONDS,
@@ -151,7 +153,7 @@ _NO_PERSON_VIDEO = (
     "when needed, hands. "
 )
 VIDEO_LENGTHS = (15, 30, 45, 60, 75, 90)
-_WORK_FOLDERS = ("keyframes", "clips", "videos")  # the media made from a script
+_WORK_FOLDERS = ("keyframes", "clips", "videos", "photos")  # the media made from a script
 PERSONA_FOLDER = "persona"  # the photos of the people a video can follow, one folder each
 PEOPLE_FILE = f"{PERSONA_FOLDER}/people.json"  # their names, photos and which one is the default
 _STALE_IMAGE = "The script of this scene changed after its image was made"
@@ -244,6 +246,11 @@ VOICEOVER_TYPES = {
 def _reviews_file(product_id: str) -> str:
     """Where the themes found in a product's reviews are kept; they outlive its scripts."""
     return f"reviews/{product_id}.json"
+
+
+def _photo_file(product_id: str, name: str) -> str:
+    """A file of a product's photo post: its slides and post.json."""
+    return f"photos/{product_id}/{name}"
 
 
 def video_folder(product_id: str, variant: str = "") -> str:
@@ -2286,6 +2293,94 @@ class ProductCatalogService:
                 "exists": await self.media(media_root).exists(f"videos/{product_id}/video.mp4"),
             },
         }
+
+    async def build_photo_post(self, product_id: str, media_root: Path) -> dict[str, Any] | None:
+        """Slides for a TikTok photo post from the approved keyframes; it costs no video call.
+
+        Each slide shows its shot's on-screen text, the last one the price; earlier slides are
+        replaced.
+        """
+        record = await self._repository.get_brief(product_id)
+        if record is None:
+            return None
+        font = caption_font()
+        if font is None:
+            raise KeyframeUnavailable("No font that draws Vietnamese was found (AIC_CAPTION_FONT)")
+        shots = record["brief"].get("shots") or []
+        chosen = sorted(
+            (
+                keyframe
+                for keyframe in await self._repository.list_keyframes(product_id)
+                if keyframe.get("status") == "approved"
+                and keyframe.get("image_path")
+                and keyframe["shot_index"] < len(shots)
+            ),
+            key=lambda keyframe: keyframe["shot_index"],
+        )[:MAX_SLIDES]
+        if len(chosen) < MIN_SLIDES:
+            raise KeyframeUnavailable(f"Approve at least {MIN_SLIDES} scene images first")
+        detail = await self._repository.get_detail(product_id) or {}
+        lines = sticker_lines(detail)
+        price = [("price", lines["price"])] if "price" in lines else None
+        store = self.media(media_root)
+        await store.remove_tree(f"photos/{product_id}")
+        texts = []
+        for number, keyframe in enumerate(chosen, start=1):
+            image = await store.fetch(keyframe["image_path"])
+            if image is None:
+                raise KeyframeUnavailable(
+                    f"The image of scene {keyframe['shot_index'] + 1} is missing; make it again"
+                )
+            text = " ".join(str(shots[keyframe["shot_index"]].get("on_screen_text") or "").split())
+            relative = _photo_file(product_id, f"slide_{number}.jpg")
+            output = store.path(relative)
+            output.parent.mkdir(parents=True, exist_ok=True)
+            last = number == len(chosen)
+            await asyncio.to_thread(
+                render_slide, image, text, font, output, stickers=price if last else None
+            )
+            await store.push(relative)
+            texts.append(text)
+        post = {
+            "made_at": datetime.now(UTC).isoformat(),
+            "slides": len(chosen),
+            "flagged": flagged(" ".join(texts), self._flagged_words),
+        }
+        await store.write(
+            _photo_file(product_id, "post.json"), json.dumps(post, ensure_ascii=False).encode()
+        )
+        await self._log(product_id, "photos", "ok", f"Made a photo post of {len(chosen)} slides")
+        return post
+
+    async def photo_post(self, product_id: str, media_root: Path) -> dict[str, Any] | None:
+        store = self.media(media_root)
+        relative = _photo_file(product_id, "post.json")
+        if not await store.exists(relative):
+            return None
+        return json.loads(await store.read(relative))
+
+    async def photo_zip(self, product_id: str, media_root: Path) -> bytes | None:
+        """The slides in order, the caption and the posting checklist in one zip."""
+        post = await self.photo_post(product_id, media_root)
+        if post is None:
+            return None
+        store = self.media(media_root)
+        record = await self._repository.get_brief(product_id)
+        package = ((record or {}).get("brief") or {}).get("post_package") or {}
+        captions = package.get("captions") or []
+        text = "\n\n---\n\n".join(captions) + "\n\n" if captions else ""
+        text += " ".join(with_ad_hashtag(package.get("hashtags") or [])) + "\n"
+        steps = posting_checklist(photo=True, flagged=post["flagged"])
+        buffer = BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            for number in range(1, post["slides"] + 1):
+                slide = await store.fetch(_photo_file(product_id, f"slide_{number}.jpg"))
+                if slide is None:
+                    return None
+                archive.write(slide, f"{number:02d}.jpg")
+            archive.writestr("caption.txt", text)
+            archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
+        return buffer.getvalue()
 
     async def delete_product(self, product_id: str, media_root: Path) -> bool:
         """Delete a product with its brief, images, clips and video; it is not collected again."""

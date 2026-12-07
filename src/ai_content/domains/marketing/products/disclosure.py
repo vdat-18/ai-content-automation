@@ -23,6 +23,7 @@ from .clips import _run, caption_font
 AD_LABEL = "Quảng cáo"
 AD_HASHTAG = "#quangcao"
 _AI_NOTE = "AI-generated content (made with AI: images, video and voice)"
+PHOTO_NOTE = "AI-generated image (made with AI)"
 _DUB_NOTE = "AI-dubbed content (the voice and its translation were made with AI)"
 _LABEL_TOP = 175  # below the status bar TikTok draws over the top of the picture
 _LABEL_RIGHT = 40
@@ -78,15 +79,22 @@ async def disclose(video: Path, *, dubbed: bool = False, ad_label: bool = True) 
 
 
 def posting_checklist(
-    *, dubbed: bool = False, ad: bool = True, flagged: list[str] | None = None
+    *, dubbed: bool = False, ad: bool = True, flagged: list[str] | None = None, photo: bool = False
 ) -> list[str]:
     """What to do in TikTok when posting, in the order the posting screen asks for it."""
+    post = "bài ảnh" if photo else "video"
     steps = ["Bật “Nội dung do AI tạo” (AI-generated content) trong phần cài đặt khi đăng."]
+    if photo:
+        steps.insert(
+            0,
+            "Chọn đăng ảnh (không phải video), giữ đúng thứ tự từ ảnh 1, rồi gắn sản phẩm vào bài; "
+            "nếu tài khoản chưa gắn được sản phẩm cho bài ảnh, hãy đăng video của sản phẩm.",
+        )
     if ad:
         steps += [
-            "Bật “Nội dung thương hiệu” hoặc “Quảng cáo” khi video giới thiệu sản phẩm để bán "
+            f"Bật “Nội dung thương hiệu” hoặc “Quảng cáo” khi {post} giới thiệu sản phẩm để bán "
             "hoặc nhận hoa hồng.",
-            f"Giữ chữ “{AD_LABEL}” trên video và hashtag {AD_HASHTAG} trong caption.",
+            f"Giữ chữ “{AD_LABEL}” trên {post} và hashtag {AD_HASHTAG} trong caption.",
             "Chỉ nói về sản phẩm bạn đã dùng hoặc hiểu rõ; giữ giấy tờ sản phẩm khi được hỏi.",
         ]
     if dubbed:

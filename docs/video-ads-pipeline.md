@@ -128,6 +128,20 @@ so a posted video can be traced back to its hook. It carries the AI mark and the
 main video. An opening where the person speaks gets no hooks: its words come from the filmed clip.
 Writing new hooks replaces the earlier ones and their videos.
 
+### Photo post
+
+Once 2 scene images are approved, the studio can turn them into a TikTok photo post
+(`POST /products/{id}/photos`) without any video call. Each approved scene (at most 10, in
+script order) becomes a 1080x1920 slide with its on-screen text near the top, clear of TikTok's
+buttons on the right and caption at the bottom; the last slide also shows the price card, put
+where it hides the least of the picture. Every slide carries "Quảng cáo" and the AI mark in its
+EXIF description. Flagged words in the slide text are named. `GET /products/{id}/photos.zip`
+gives the slides as `01.jpg`, `02.jpg`… with `caption.txt` (the captions and hashtags of the
+post package, `#quangcao` first) and `checklist.txt`, which asks to post them as photos in that
+order and tag the product. Whether every Vietnamese affiliate account can tag a product on a
+photo post was not checked; the checklist says to post the video instead when it cannot. The
+slides live in `photos/<id>/` and making them again replaces them.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

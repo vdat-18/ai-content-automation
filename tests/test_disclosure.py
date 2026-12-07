@@ -34,6 +34,11 @@ def test_the_checklist_names_the_tiktok_settings_and_puts_bad_words_first() -> N
     plain = posting_checklist(ad=False)
     assert len(plain) == 1 and AD_LABEL not in plain[0]
 
+    photo = posting_checklist(photo=True)
+    assert "đăng ảnh" in photo[0] and "gắn sản phẩm" in photo[0]
+    assert any("trên bài ảnh" in step for step in photo)
+    assert not any("video giới thiệu" in step for step in photo)
+
 
 def _clip(path: Path) -> None:
     subprocess.run(
