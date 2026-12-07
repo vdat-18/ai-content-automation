@@ -137,6 +137,7 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 - [docs/model-limits.md](docs/model-limits.md): measured limits of the image, video and voice models.
 - [docs/sample-ledger.md](docs/sample-ledger.md): free samples from sellers and the deadline to post their video.
 - [docs/originality-guard.md](docs/originality-guard.md): before a download, how much an output repeats your other outputs, and the cheapest fix.
+- [docs/results-ledger.md](docs/results-ledger.md): where each video was posted, its numbers over time and what wins on your account.
 - [docs/reference-corpus-and-content-plan.md](docs/reference-corpus-and-content-plan.md): the reference image library and the plan for several contents per product.
 - [frontend/DEVELOPMENT.md](frontend/DEVELOPMENT.md), [extension/README.md](extension/README.md)
 

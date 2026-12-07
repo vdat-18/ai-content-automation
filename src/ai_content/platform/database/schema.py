@@ -9,12 +9,14 @@ from sqlalchemy import (
     Column,
     Date,
     DateTime,
+    ForeignKey,
     Index,
     Integer,
     MetaData,
     Numeric,
     Table,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy import (
@@ -199,6 +201,69 @@ output_fingerprints = Table(
     CheckConstraint("kind IN ('video', 'hook', 'reply', 'photos', 'dub')", name="valid_kind"),
     schema="marketing",
 )
+
+published_posts = Table(
+    "published_posts",
+    metadata,
+    Column("post_id", Text, primary_key=True),
+    # What was posted: a studio project (its video, a hook variant, its photo post or a reply
+    # video) or a dub; checked when the post is added
+    Column("source_kind", Text, nullable=False),
+    Column("source_id", Text, nullable=False),
+    Column("variant_id", Text),
+    Column("platform", Text, nullable=False),
+    Column("post_url", Text, nullable=False),
+    # The platform's id of the post when its address gives one (TikTok video id)
+    Column("platform_post_id", Text),
+    Column("posted_at", DateTime(timezone=True), nullable=False),
+    Column("hook_text", Text, nullable=False, server_default=sql_text("''")),
+    Column("selling_angle", Text, nullable=False, server_default=sql_text("''")),
+    Column("music", Boolean),
+    Column("search_keyword", Text, nullable=False, server_default=sql_text("''")),
+    Column("duration_seconds", Integer),
+    *_timestamps(),
+    UniqueConstraint("post_url"),
+    CheckConstraint(
+        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'dub')", name="valid_source_kind"
+    ),
+    CheckConstraint(
+        "platform IN ('tiktok', 'facebook', 'instagram', 'youtube')", name="valid_platform"
+    ),
+    schema="marketing",
+)
+Index("ix_published_posts_platform_post_id", published_posts.c.platform_post_id)
+
+post_metrics = Table(
+    "post_metrics",
+    metadata,
+    Column("snapshot_id", Text, primary_key=True),
+    Column(
+        "post_id",
+        Text,
+        ForeignKey("marketing.published_posts.post_id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("captured_at", DateTime(timezone=True), nullable=False),
+    # form, csv or extension
+    Column("source", Text, nullable=False),
+    Column("views", BigInteger),
+    Column("likes", BigInteger),
+    Column("comments", BigInteger),
+    Column("shares", BigInteger),
+    Column("saves", BigInteger),
+    Column("avg_watch_seconds", Numeric(8, 2)),
+    # percentages 0-100
+    Column("completion_rate", Numeric(5, 2)),
+    Column("search_share", Numeric(5, 2)),
+    Column("for_you_share", Numeric(5, 2)),
+    Column("new_followers", BigInteger),
+    Column("orders", BigInteger),
+    Column("gmv", Numeric(16, 2)),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("source IN ('form', 'csv', 'extension')", name="valid_source"),
+    schema="marketing",
+)
+Index("ix_post_metrics_post", post_metrics.c.post_id, post_metrics.c.captured_at)
 
 reference_images = Table(
     "reference_images",
@@ -408,6 +473,8 @@ __all__ = [
     "product_pipeline_runs",
     "dub_projects",
     "product_samples",
+    "published_posts",
+    "post_metrics",
     "reference_images",
     "reference_profiles",
     "reference_searches",

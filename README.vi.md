@@ -108,5 +108,6 @@ một database dùng một lần).
 - `docs/dub-pipeline.md`: lồng tiếng một video sang tiếng Việt, có ghi nguồn.
 - `docs/sample-ledger.md`: sổ mẫu thử nhận từ người bán và hạn đăng video.
 - `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
+- `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

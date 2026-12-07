@@ -145,6 +145,42 @@ document.getElementById("dub-send").addEventListener("click", () => {
     });
   });
 });
+const RESULTS_API = "http://127.0.0.1:8000/api/v1/results/capture";
+document.getElementById("studio-send").addEventListener("click", () => {
+  const note = document.getElementById("studio-note");
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (!tab?.id || !(tab.url || "").startsWith("https://www.tiktok.com/tiktokstudio/")) {
+      note.textContent = "Open the analytics of one of your posts in TikTok Studio first.";
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: "studio-read" }, async (found) => {
+      if (chrome.runtime.lastError || !found) {
+        note.textContent = "Reload the TikTok Studio tab (F5), then try again.";
+        return;
+      }
+      if (!found.ok) {
+        note.textContent = found.reason;
+        return;
+      }
+      note.textContent = "Sending...";
+      try {
+        const response = await fetch(RESULTS_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ page_url: found.pageUrl, pairs: found.pairs }),
+        });
+        const report = await response.json();
+        if (!response.ok) note.textContent = `Not saved: ${report.detail || response.status}`;
+        else if (report.imported) note.textContent = `Saved: ${Object.values(report.matched_columns).filter((name) => !["post_url", "video_id"].includes(name)).join(", ")}.`;
+        else if (report.unmatched[0]?.reason === "no numbers") note.textContent = "None of the numbers on this page were recognised.";
+        else note.textContent = "This post is not in the ledger yet. Add it with its link on the Results page, then press again.";
+      } catch (error) {
+        note.textContent = `Could not reach the API: ${error}`;
+      }
+    });
+  });
+});
 document.getElementById("capture").addEventListener("click", () => {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (tabs[0]?.id) sendToTab(tabs[0].id, { type: "capture-now" });

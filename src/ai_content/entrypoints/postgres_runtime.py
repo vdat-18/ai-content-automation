@@ -11,6 +11,7 @@ from ai_content.domains.marketing.products.originality_repository import (
     PostgresOriginalityRepository,
 )
 from ai_content.domains.marketing.products.repositories import PostgresProductRepository
+from ai_content.domains.marketing.products.result_repository import PostgresResultRepository
 from ai_content.domains.marketing.products.sample_repository import PostgresSampleRepository
 from ai_content.platform.ai_usage import PostgresAIUsageRepository
 from ai_content.platform.database import Database
@@ -32,3 +33,4 @@ class PostgresRuntimeContainer:
         self.dub_repository = PostgresDubRepository(engine)
         self.sample_repository = PostgresSampleRepository(engine)
         self.originality_repository = PostgresOriginalityRepository(engine)
+        self.result_repository = PostgresResultRepository(engine)
