@@ -173,6 +173,24 @@ dub_projects = Table(
     schema="marketing",
 )
 
+# A LIVE recording of the user's own, its transcript, the stretches that talk about a product and
+# the clips cut from it
+live_projects = Table(
+    "live_projects",
+    metadata,
+    Column("live_id", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("message", Text, nullable=False, server_default=sql_text("''")),
+    Column("title", Text, nullable=False, server_default=sql_text("''")),
+    Column("seconds", Integer),
+    Column("language", Text),
+    Column("transcript", JSONB),
+    Column("candidates", JSONB),
+    Column("clips", JSONB),
+    *_timestamps(),
+    schema="marketing",
+)
+
 product_samples = Table(
     "product_samples",
     metadata,
@@ -211,7 +229,7 @@ output_fingerprints = Table(
     Column("frames", JSONB, nullable=False),  # 64-bit difference hashes, one per second, hex
     *_timestamps(),
     CheckConstraint(
-        "kind IN ('video', 'hook', 'reply', 'silent', 'photos', 'dub')", name="valid_kind"
+        "kind IN ('video', 'hook', 'reply', 'silent', 'photos', 'dub', 'live')", name="valid_kind"
     ),
     schema="marketing",
 )
@@ -221,7 +239,7 @@ published_posts = Table(
     metadata,
     Column("post_id", Text, primary_key=True),
     # What was posted: a studio project (its video, a hook variant, its photo post, a reply video
-    # or its silent version) or a dub; checked when the post is added
+    # or its silent version), a dub or a clip of a LIVE; checked when the post is added
     Column("source_kind", Text, nullable=False),
     Column("source_id", Text, nullable=False),
     Column("variant_id", Text),
@@ -241,7 +259,7 @@ published_posts = Table(
     *_timestamps(),
     UniqueConstraint("post_url"),
     CheckConstraint(
-        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub')",
+        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub', 'live')",
         name="valid_source_kind",
     ),
     CheckConstraint(
@@ -541,6 +559,7 @@ __all__ = [
     "product_keyframes",
     "product_pipeline_runs",
     "dub_projects",
+    "live_projects",
     "product_samples",
     "published_posts",
     "post_metrics",

@@ -38,6 +38,7 @@ KIND_LABELS = {
     "reply": "Reply video",
     "silent": "Silent version",
     "dub": "Dubbed video",
+    "live": "LIVE clip",
 }
 # Outputs whose opening can be remade from the same clips, and those a reply video can follow
 _HOOK_KINDS = frozenset({"video", "hook"})
@@ -45,7 +46,7 @@ _PROJECT_KINDS = frozenset({"video", "hook", "carousel", "reply", "silent"})
 # Outputs filmed in the brief's video format, and those that open with the brief's hook
 _FORMAT_KINDS = frozenset({"video", "hook", "reply", "silent"})
 _BRIEF_HOOK_KINDS = frozenset({"video", "silent"})
-_VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_"}
+_VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_", "live": "clip_"}
 
 
 class ResultNotFound(LookupError):
@@ -260,7 +261,7 @@ class ResultService:
         if (variant is None) != (prefix is None) or (variant and not variant.startswith(prefix)):
             raise ValueError(
                 "A hook variant needs its hook id (hook_N), a reply video its reply id "
-                "(reply_N), and other outputs none"
+                "(reply_N), a LIVE clip its clip id (clip_N), and other outputs none"
             )
         if not await self._repository.source_exists(kind, values["source_id"]):
             raise ResultNotFound("No such video, photo post or dub")

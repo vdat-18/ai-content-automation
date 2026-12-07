@@ -59,8 +59,8 @@ class OriginalityUnavailable(RuntimeError):
 class OutputDraft:
     """A finished output as its maker sees it, before its fingerprint is taken."""
 
-    output_id: str  # "video:<project>", "video:<project>/hook_1", "photos:<project>", "dub:<id>"
-    kind: str  # video, hook, reply, silent, photos or dub
+    output_id: str  # "video:<project>", "video:<project>/hook_1", "photos:<project>", "dub:<id>", "live:<id>/clip_1"
+    kind: str  # video, hook, reply, silent, photos, dub or live
     group_id: str  # the project or dub it belongs to
     title: str
     files: tuple[Path, ...]  # the video, or the slides in order
@@ -194,6 +194,7 @@ def display_name(fingerprint: dict[str, Any]) -> str:
         "silent": f"bản im lặng của “{title}”",
         "photos": f"bài ảnh “{title}”",
         "dub": f"video lồng tiếng “{title}”",
+        "live": f"clip LIVE {number} của “{title}”",
     }[fingerprint["kind"]]
 
 
@@ -227,9 +228,10 @@ def _fixes(kind: str, parts: dict[str, Any]) -> list[str]:
             {
                 "photos": "Đổi ảnh đầu bằng một ảnh cảnh mới.",
                 "dub": "Quay đoạn của riêng bạn mới (mặt, giọng hoặc sản phẩm thật) để mở đầu.",
+                "live": "Chọn một đoạn khác của buổi LIVE, hoặc cắt từ buổi LIVE khác.",
             }.get(kind, "Thay cảnh mở đầu bằng một clip mới (một lần gọi video).")
         )
-        if kind != "dub":
+        if kind not in ("dub", "live"):
             fixes.append(
                 "Tự quay một đoạn của riêng bạn (mặt, giọng hoặc sản phẩm thật) và đặt ở đầu."
             )

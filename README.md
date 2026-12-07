@@ -48,6 +48,14 @@ source credit, and gives you a zip to post once you add a part of your own (your
 product) that plays first. You confirm the right to reuse the video, the source address is
 required, and the backend never downloads from other sites. See [docs/dub-pipeline.md](docs/dub-pipeline.md).
 
+## Clips from your own LIVE
+
+A third flow: upload the recording of a LIVE you hosted (confirming it is your own), and the app transcribes it
+on this machine, finds the stretches where each collected product is named again and again (plain code, no
+virality score), shows their words so you can judge, and cuts the ones you pick into 9:16 clips with word
+captions, the "Quảng cáo" label and a zip to post. It is your own face and voice, so no AI label is added.
+See [docs/live-clips.md](docs/live-clips.md).
+
 ## Quick start
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), Node + pnpm, ffmpeg, and a PostgreSQL
@@ -137,6 +145,7 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 
 - [docs/video-ads-pipeline.md](docs/video-ads-pipeline.md): original design of the image → clip → video flow.
 - [docs/dub-pipeline.md](docs/dub-pipeline.md): dubbing a video into Vietnamese, with the source credited.
+- [docs/live-clips.md](docs/live-clips.md): clips cut from your own LIVE recording, by the product you talk about.
 - [docs/model-limits.md](docs/model-limits.md): measured limits of the image, video and voice models.
 - [docs/sample-ledger.md](docs/sample-ledger.md): free samples from sellers and the deadline to post their video.
 - [docs/originality-guard.md](docs/originality-guard.md): before a download, how much an output repeats your other outputs, and the cheapest fix.

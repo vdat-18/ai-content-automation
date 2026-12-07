@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ai_content.platform.database.schema import (
     dub_projects,
+    live_projects,
     post_metrics,
     product_briefs,
     published_posts,
@@ -49,12 +50,11 @@ class PostgresResultRepository:
         self._engine = engine
 
     async def source_exists(self, kind: str, source_id: str) -> bool:
-        """A dub, or a studio project for every other kind of output."""
-        table, key = (
-            (dub_projects, dub_projects.c.dub_id)
-            if kind == "dub"
-            else (product_briefs, product_briefs.c.product_id)
-        )
+        """A dub, a LIVE recording, or a studio project for every other kind of output."""
+        table, key = {
+            "dub": (dub_projects, dub_projects.c.dub_id),
+            "live": (live_projects, live_projects.c.live_id),
+        }.get(kind, (product_briefs, product_briefs.c.product_id))
         async with self._engine.connect() as connection:
             found = await connection.execute(select(key).select_from(table).where(key == source_id))
             return found.first() is not None

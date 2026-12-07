@@ -19,7 +19,7 @@ lại clip hoặc ảnh cảnh của video chính. Vì vậy cần một bước
 
 ## Kiểm tra những gì
 
-Mỗi sản phẩm làm xong (video chính, bản hook, video trả lời, bản im lặng, bài ảnh, video lồng tiếng) được lấy
+Mỗi sản phẩm làm xong (video chính, bản hook, video trả lời, bản im lặng, bài ảnh, video lồng tiếng, clip cắt từ LIVE của bạn) được lấy
 "dấu vân tay" gồm:
 
 | Tín hiệu | Cách đo |
@@ -62,7 +62,7 @@ màn hình.
 - Gói tải về: `checklist.txt` trong zip bài ảnh và zip video lồng tiếng có thêm dòng
   "Kiểm tra trùng lặp" và cách sửa rẻ nhất.
 - API: `GET /api/v1/products/{project_id}/originality?output=video|hook_<n>|reply_<n>|photos` và
-  `GET /api/v1/dubs/{dub_id}/originality`. Kết quả có `level` (`different`, `near`, `duplicate`),
+  `GET /api/v1/dubs/{dub_id}/originality`, `GET /api/v1/lives/{live_id}/clips/{n}/originality`. Kết quả có `level` (`different`, `near`, `duplicate`),
   `verdict`, `percent`, `match`, `reasons`, `fixes` (rẻ nhất trước), `hook_note`, `compared`.
 
 ## Giới hạn

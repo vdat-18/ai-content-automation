@@ -3,15 +3,17 @@ import { BarChart3, Plus, Trash2, Upload } from "lucide-react";
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { DUB_API } from "../hooks/useDub";
+import { LIVE_API } from "../hooks/useLive";
 import { useResultActions, useLedger } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
 import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
 import type { DubRecord } from "../types/dub";
+import type { LiveRecord } from "../types/live";
 import type { HookType, VideoFormat } from "../types/studio";
 import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 
-const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"]];
+const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"], ["live", "LIVE clip"]];
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
 const METRICS: [keyof Metrics, string][] = [
   ["views", "Views"], ["likes", "Likes"], ["comments", "Comments"], ["shares", "Shares"], ["saves", "Saves"],
@@ -100,17 +102,21 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
   const set = (field: keyof typeof EMPTY_POST) => (event: { target: { value: string } }) => setForm({ ...form, [field]: event.target.value });
   const briefs = useBriefs();
   const dubs = useQuery({ queryKey: ["dubs"], queryFn: ({ signal }) => getJson<DubRecord[]>(DUB_API, signal), enabled: form.source_kind === "dub" });
+  const lives = useQuery({ queryKey: ["lives"], queryFn: ({ signal }) => getJson<LiveRecord[]>(LIVE_API, signal), enabled: form.source_kind === "live" });
   const variantPath = form.source_kind === "hook" ? "hooks" : form.source_kind === "reply" ? "replies" : null;
   const variants = useQuery({
     queryKey: ["result-variants", form.source_id, variantPath],
     queryFn: ({ signal }) => getJson<{ id: string; text?: string; comment?: string }[]>(`${API}/${form.source_id}/${variantPath}`, signal),
     enabled: Boolean(variantPath && form.source_id),
   });
+  const liveClips = lives.data?.find((live) => live.live_id === form.source_id)?.clips ?? [];
   const sources = form.source_kind === "dub"
     ? (dubs.data ?? []).map((dub) => [dub.dub_id, dub.title || dub.dub_id])
+    : form.source_kind === "live"
+    ? (lives.data ?? []).map((live) => [live.live_id, live.title || live.live_id])
     : (briefs.data ?? []).map((record) => [record.product_id, `${record.brief.title || record.product_id} (${record.product_id})`]);
   // what the server fills in when the field is left empty
-  const brief = form.source_kind === "dub" ? undefined : briefs.data?.find((record) => record.product_id === form.source_id)?.brief;
+  const brief = form.source_kind === "dub" || form.source_kind === "live" ? undefined : briefs.data?.find((record) => record.product_id === form.source_id)?.brief;
   const briefFormat = brief?.format && form.source_kind !== "carousel" ? VIDEO_FORMATS[brief.format].label : "";
   const briefHook = brief?.hook_type && form.source_kind === "video" ? HOOK_TYPES[brief.hook_type] : "";
 
@@ -120,7 +126,7 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
       {
         source_kind: form.source_kind,
         source_id: form.source_id,
-        ...(variantPath && { variant_id: form.variant_id }),
+        ...((variantPath || form.source_kind === "live") && { variant_id: form.variant_id }),
         platform: form.platform,
         post_url: form.post_url.trim(),
         posted_at: toIso(form.posted_at),
@@ -147,12 +153,21 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
           </select>
         </label>
         <label className="field" style={{ flex: "2 1 260px" }}>
-          {form.source_kind === "dub" ? "Dub" : "Video (studio project)"}
+          {form.source_kind === "dub" ? "Dub" : form.source_kind === "live" ? "LIVE recording" : "Video (studio project)"}
           <select className="input" required value={form.source_id} onChange={(event) => setForm({ ...form, source_id: event.target.value, variant_id: "" })}>
             <option value="">Choose</option>
             {sources.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
           </select>
         </label>
+        {form.source_kind === "live" && (
+          <label className="field" style={{ flex: "1 1 220px" }}>
+            Clip
+            <select className="input" required value={form.variant_id} onChange={set("variant_id")}>
+              <option value="">Choose</option>
+              {liveClips.map((clip) => <option key={clip.n} value={`clip_${clip.n}`}>{`Clip ${clip.n}: ${clip.title || "no product"}`.slice(0, 80)}</option>)}
+            </select>
+          </label>
+        )}
         {variantPath && (
           <label className="field" style={{ flex: "1 1 220px" }}>
             {form.source_kind === "hook" ? "Hook" : "Reply"}

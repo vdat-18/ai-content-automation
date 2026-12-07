@@ -1,7 +1,7 @@
 import type { HookType, VideoFormat } from "./studio";
 
 export type Platform = "tiktok" | "facebook" | "instagram" | "youtube";
-export type SourceKind = "video" | "hook" | "carousel" | "reply" | "silent" | "dub";
+export type SourceKind = "video" | "hook" | "carousel" | "reply" | "silent" | "dub" | "live";
 
 export interface Metrics {
   views: number | null;
@@ -43,9 +43,9 @@ export interface PostAttributes {
 export interface Post extends PostAttributes {
   post_id: string;
   source_kind: SourceKind;
-  /** a studio project id, or a dub id */
+  /** a studio project id, a dub id or a LIVE recording id */
   source_id: string;
-  /** hook_N or reply_N */
+  /** hook_N, reply_N or clip_N (a LIVE clip) */
   variant_id: string | null;
   platform_post_id: string | null;
   source_label: string;
