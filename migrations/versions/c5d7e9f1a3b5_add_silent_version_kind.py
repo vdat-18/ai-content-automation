@@ -1,7 +1,7 @@
 """Allow the silent version as an output kind of the originality guard and the results ledger.
 
 Revision ID: c5d7e9f1a3b5
-Revises: b3e8d1f6a9c4
+Revises: c4f7a2e9b1d6
 Create Date: 2026-12-07
 """
 
@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from alembic import op
 
 revision: str = "c5d7e9f1a3b5"
-down_revision: str | None = "b3e8d1f6a9c4"
+down_revision: str | None = "c4f7a2e9b1d6"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
