@@ -1,5 +1,6 @@
 import { useCostSummary } from "../../hooks/useResults";
 import { money } from "../../lib/money";
+import { platformName } from "../../lib/studio";
 import type { CostExtreme } from "../../types/results";
 
 function Extreme({ label, post }: { label: string; post: CostExtreme | null }) {
@@ -7,7 +8,7 @@ function Extreme({ label, post }: { label: string; post: CostExtreme | null }) {
   return (
     <div>
       <div className="small muted">{label}</div>
-      <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.source_label} on ${post.platform}`}</a>
+      <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.source_label} on ${platformName(post.platform)}`}</a>
       <div className="small">{`${money(post.per_1k_views)} per 1,000 views (${money(post.vnd)} for ${post.views.toLocaleString("en-US")} views)`}</div>
     </div>
   );

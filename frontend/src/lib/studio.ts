@@ -60,3 +60,6 @@ export const vnd = (value: string | null | undefined) => (value ? `${toNumber(va
 
 /** A run that is going on or waiting in the batch queue for a free slot. */
 export const runBusy = (run: { status: string } | undefined) => run?.status === "running" || run?.status === "queued";
+
+const PLATFORM_NAMES: Record<string, string> = { tiktok: "TikTok", facebook: "Facebook", instagram: "Instagram", youtube: "YouTube" };
+export const platformName = (platform: string) => PLATFORM_NAMES[platform] ?? platform;
