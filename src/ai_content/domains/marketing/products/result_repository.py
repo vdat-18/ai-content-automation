@@ -13,6 +13,7 @@ from ai_content.platform.database.schema import (
     ai_usage_events,
     dub_projects,
     live_projects,
+    marketplace_products,
     post_metrics,
     product_briefs,
     published_posts,
@@ -73,6 +74,15 @@ class PostgresResultRepository:
         async with self._engine.connect() as connection:
             row = (await connection.execute(statement)).one_or_none()
         return {name: value or "" for name, value in zip(names, row or (), strict=False)}
+
+    async def product_titles(self, product_ids: list[str]) -> dict[str, str]:
+        """The collected title of each product that has one."""
+        statement = select(marketplace_products.c.product_id, marketplace_products.c.title).where(
+            marketplace_products.c.product_id.in_(product_ids),
+            marketplace_products.c.title.is_not(None),
+        )
+        async with self._engine.connect() as connection:
+            return dict((await connection.execute(statement)).all())
 
     async def create_post(self, values: dict[str, Any]) -> None:
         async with self._engine.begin() as connection:

@@ -23,6 +23,7 @@ from .media_store import MediaStore
 from .post_costs import median_per_1k, post_cost, source_costs
 from .result_metrics import METRICS, Reading, read_export, read_labels, same_url, tiktok_video_id
 from .result_repository import CHANGEABLE, PostgresResultRepository
+from .winning_hooks import hook_lists, product_ids
 
 BASELINE_AGE = timedelta(hours=24)
 FEW_POSTS = 5
@@ -329,6 +330,12 @@ class ResultService:
             await self.source_costs(),
             posts_per_source,
         )
+
+    async def hooks(self) -> dict[str, Any]:
+        """The hooks that won, and those to avoid, with the title of their product."""
+        posts = (await self.ledger())["posts"]
+        titles = await self._repository.product_titles(product_ids(posts))
+        return hook_lists(posts, titles, LOW_RATIO)
 
     async def source_costs(self) -> dict[str, dict[str, int]] | None:
         """Spend of every project and dub from the usage ledger; None when no prices are set."""

@@ -11,7 +11,7 @@ import tempfile
 import unicodedata
 import uuid
 import zipfile
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 from functools import partial
@@ -401,7 +401,9 @@ class ProductCatalogService:
         review_miner: ReviewMiner | None = None,
         prices: dict[str, int] | None = None,
         reply_writer: ReplyWriter | None = None,
+        winning_hint: Callable[[], Awaitable[str]] | None = None,
     ) -> None:
+        self._winning_hint = winning_hint
         self._prices = prices or {}
         self._hook_writer = hook_writer
         self._reply_writer = reply_writer
@@ -754,6 +756,7 @@ class ProductCatalogService:
             raise BriefUnavailable("Upload the photo of the person first: every video shows them")
         shot_count = video_seconds // CLIP_SECONDS  # one 15 second clip per 15 seconds chosen
         rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
+        hint = await self._winning_hint() if self._winning_hint else ""
         others = {
             other["product_id"]: other["brief"]
             for other in await self._repository.list_briefs()
@@ -767,7 +770,7 @@ class ProductCatalogService:
             user_idea,
             shot_count=shot_count,
             person_photos=person_photos,
-            rules=rules.text,
+            rules="\n".join(filter(None, (rules.text, hint))),
             earlier=earlier_videos(list(others.values())),
             video_format=video_format,
             hook_type=hook_type,

@@ -141,6 +141,12 @@ async def costs(service: CostReturnService = Depends(get_cost_return_service)) -
     return await service.summary()
 
 
+@router.get("/hooks")
+async def hooks(service: ResultService = Depends(get_result_service)) -> dict[str, Any]:
+    """The hooks of posts that beat the account's usual views, and those to avoid."""
+    return await service.hooks()
+
+
 @router.get("/export.csv")
 async def export_csv(
     account: str | None = None, service: ResultService = Depends(get_result_service)
