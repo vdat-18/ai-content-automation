@@ -2059,7 +2059,7 @@ class ProductCatalogService:
         hooks = usable_hooks(written, product_facts(detail), self._flagged_words, line)
         if not hooks:
             raise KeyframeUnavailable(
-                "No hook passed the checks (7 words or fewer, no flagged words, no number the "
+                "No hook passed the checks (10 words or fewer, no flagged words, no number the "
                 "product data does not give); try again"
             )
         store = self.media(media_root)

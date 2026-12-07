@@ -96,7 +96,7 @@ library appears in the ads, and every image is checked against that photo.)
 
 Once the main video is made, the Finish step can try other opening lines on the same clips
 (`POST /products/{id}/hooks`, then `POST /products/{id}/hooks/{hook_id}/video`). The AI writes
-3 hooks of 7 words or fewer (a question, a situation, a pain and its benefit). A hook is left out
+3 hooks of about 8 words and at most 10 (every Vietnamese syllable counts as a word) (a question, a situation, a pain and its benefit). A hook is left out
 when it says a word from `config/flagged_words.json`, a number the product data does not give, or
 the current opening line. A hook video changes only the first line (voice, caption and on-screen
 text): every clip, the captions, stickers and music follow the main video, so it costs one voice

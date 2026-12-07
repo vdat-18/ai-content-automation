@@ -29,7 +29,7 @@ def test_only_short_new_hooks_without_flagged_words_or_invented_numbers_are_kept
     kept = usable_hooks(
         [
             _hook(" Áo  mát không? "),
-            _hook("Một hai ba bốn năm sáu bảy tám"),  # 8 words
+            _hook("Một hai ba bốn năm sáu bảy tám chín mười mười một"),  # 11 words
             _hook("Áo tốt nhất mùa hè"),
             _hook("Giảm 50% hôm nay"),  # not in the product data
             _hook("Chỉ 99.000 đồng thôi", "pain_benefit"),
@@ -41,6 +41,9 @@ def test_only_short_new_hooks_without_flagged_words_or_invented_numbers_are_kept
         OPENING,
     )
     assert kept == [_hook("Áo mát không?"), _hook("Chỉ 99.000 đồng thôi", "pain_benefit")]
+    lines = ["Áo mát quá", "Mặc là mê", "Đi nắng thoải mái", "Hết nóng rồi", "Mát cả ngày"]
+    many = usable_hooks([_hook(line) for line in lines], {}, (), OPENING)
+    assert [h["text"] for h in many] == lines[:3]
 
 
 def test_a_hook_variant_keeps_its_files_in_its_own_folder() -> None:

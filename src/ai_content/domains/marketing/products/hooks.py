@@ -17,8 +17,9 @@ from ai_content.domains.marketing.products.briefing import product_facts
 from .disclosure import flagged
 from .figures import numbers_in
 
-HOOK_COUNT = 3
-HOOK_WORDS = 7
+HOOK_COUNT = 3  # hooks kept
+HOOKS_ASKED = 5  # two spare ones, for hooks the checks leave out
+HOOK_WORDS = 10  # Vietnamese words are syllables: 10 are read in about 3 seconds
 
 
 class _BamlHookClient(Protocol):
@@ -30,7 +31,8 @@ class _BamlHookClient(Protocol):
 def usable_hooks(
     hooks: list[dict[str, str]], facts: dict[str, Any], words: tuple[str, ...], opening: str
 ) -> list[dict[str, str]]:
-    """The hooks that are short, new, say no flagged word and no number the facts do not give."""
+    """The first HOOK_COUNT hooks that are short, new, say no flagged word and no number the
+    facts do not give."""
     known = {value for _, _, value in numbers_in(json.dumps(facts, ensure_ascii=False))}
     seen = {" ".join(opening.casefold().split())}
     kept = []
@@ -48,7 +50,7 @@ def usable_hooks(
             continue
         seen.add(key)
         kept.append({"angle": hook["angle"].strip(), "text": text})
-    return kept
+    return kept[:HOOK_COUNT]
 
 
 class HookWriter:
@@ -65,9 +67,10 @@ class HookWriter:
             base_url=base_url,
             model=model,
             api_key=api_key,
-            reasoning_effort=None,
+            # a short line needs little thought: a reasoning model left alone thinks past an
+            # output cap or past the provider's time limit before it answers
+            reasoning_effort="low",
             temperature=0.8,
-            max_output_tokens=4000,
         )
         return cls(b.with_options(client_registry=registry), model)
 
@@ -82,7 +85,7 @@ class HookWriter:
                 json.dumps(product_facts(product), ensure_ascii=False),
                 json.dumps(story, ensure_ascii=False),
                 rules or "(none)",
-                HOOK_COUNT,
+                HOOKS_ASKED,
             )
         except BamlError as error:
             logger.warning("Hook writing failed: {}", str(error)[:300])
