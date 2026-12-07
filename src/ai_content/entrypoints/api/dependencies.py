@@ -603,4 +603,5 @@ async def get_today_service(request: Request) -> AsyncIterator[TodayService]:
         TrendService(postgres.trend_repository),
         postgres.originality_repository,
         media,
+        captures=postgres.capture_repository,
     )

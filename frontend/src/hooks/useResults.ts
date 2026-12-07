@@ -1,11 +1,34 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { deleteJson, getJson, postJson } from "../services/http";
-import type { ImportReport, Ledger, Metrics, NewPost, Post } from "../types/results";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { deleteJson, getJson, patchJson, postJson } from "../services/http";
+import type { Account, ImportReport, Ledger, Metrics, NewPost, Platform, Post } from "../types/results";
 
 export const RESULTS_API = "/api/v1/results";
 
-export const useLedger = () =>
-  useQuery({ queryKey: ["results"], queryFn: ({ signal }) => getJson<Ledger>(RESULTS_API, signal) });
+/** `account` is an account id or "unassigned"; empty shows every post. */
+export const useLedger = (account = "") =>
+  useQuery({
+    queryKey: ["results", account],
+    queryFn: ({ signal }) => getJson<Ledger>(account ? `${RESULTS_API}?account=${encodeURIComponent(account)}` : RESULTS_API, signal),
+    placeholderData: keepPreviousData,
+  });
+
+export const useAccounts = () =>
+  useQuery({ queryKey: ["accounts"], queryFn: ({ signal }) => getJson<{ items: Account[] }>(`${RESULTS_API}/accounts`, signal) });
+
+export function useAccountActions() {
+  const client = useQueryClient();
+  const refresh = () => {
+    for (const key of ["accounts", "results", "today", "today-plans", "week"]) void client.invalidateQueries({ queryKey: [key] });
+  };
+  return {
+    add: useMutation({ mutationFn: (body: { label: string; platform: Platform; niche: string }) => postJson<Account>(`${RESULTS_API}/accounts`, body), onSuccess: refresh }),
+    change: useMutation({
+      mutationFn: ({ id, ...body }: { id: string; label: string; niche: string }) => patchJson<Account>(`${RESULTS_API}/accounts/${id}`, body),
+      onSuccess: refresh,
+    }),
+    remove: useMutation({ mutationFn: (id: string) => deleteJson<{ deleted: boolean }>(`${RESULTS_API}/accounts/${id}`), onSuccess: refresh }),
+  };
+}
 
 export function useResultActions() {
   const client = useQueryClient();

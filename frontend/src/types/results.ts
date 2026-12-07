@@ -40,8 +40,20 @@ export interface PostAttributes {
   hook_type: HookType | "";
 }
 
+export interface Account {
+  account_id: string;
+  /** such as @shop_a */
+  label: string;
+  platform: Platform;
+  /** a free note about what the account posts about */
+  niche: string;
+}
+
 export interface Post extends PostAttributes {
   post_id: string;
+  /** null: not assigned to an account, so grouped by platform */
+  account_id: string | null;
+  account_label: string | null;
   source_kind: SourceKind;
   /** a studio project id, or a dub id */
   source_id: string;
@@ -54,7 +66,7 @@ export interface Post extends PostAttributes {
   latest: Snapshot | null;
   /** views of the first snapshot taken a day or more after posting */
   reference_views: number | null;
-  /** reference views divided by the platform's baseline */
+  /** reference views divided by the baseline of its account (its platform while it has none) */
   ratio: number | null;
   daily_views: number[];
   flag: { reason: "low" | "falling"; action: "new_hook" | "reply_video" | "new_cover_keyword"; advice: string } | null;
@@ -69,7 +81,9 @@ export interface WinsRow {
 
 export interface Ledger {
   posts: Post[];
-  baselines: Record<string, { median_views: number; posts: number }>;
+  /** keyed by account id, or by platform name for posts without an account */
+  baselines: Record<string, { median_views: number; posts: number; account_id: string | null; platform: Platform; label: string }>;
+  accounts: Account[];
   wins: { attribute: string; label: string; rows: WinsRow[] }[];
   rules: { few_posts: number; low_ratio: number; review_days: number; early_exit_completion: number };
 }
@@ -78,6 +92,7 @@ export type NewPost = Partial<PostAttributes> & Pick<PostAttributes, "platform" 
   source_kind: SourceKind;
   source_id: string;
   variant_id?: string;
+  account_id?: string;
 };
 
 export interface ImportReport {

@@ -1,7 +1,8 @@
 """The results ledger: where each output was posted, its numbers over time and what won.
 
 A post is judged against the account's own baseline, the median views of its posts on the same
-platform measured a day or more after posting, never against a "virality score". Grouping the
+account (or, when it has none, on the same platform) measured a day or more after posting, never
+against a "virality score". Grouping the
 posts by what they were made of (format, hook, selling angle, music, keyword, length) shows what
 won on this account, with a warning while a group has too few posts to trust.
 """
@@ -67,6 +68,24 @@ class ResultConflict(Exception):
     pass
 
 
+def group_key(item: dict[str, Any]) -> str:
+    """The account of a post or plan, or its platform while it has none."""
+    return item.get("account_id") or item["platform"]
+
+
+async def check_account(
+    repository: PostgresResultRepository, account_id: str | None, platform: str
+) -> None:
+    """An account must exist and be on the platform of the post."""
+    if not account_id:
+        return
+    account = await repository.get_account(account_id)
+    if account is None:
+        raise ResultNotFound("No such account")
+    if account["platform"] != platform:
+        raise ValueError(f"This account is on {account['platform']}, not {platform}")
+
+
 def _age(post: dict[str, Any], at: datetime) -> timedelta:
     return at - post["posted_at"]
 
@@ -130,10 +149,11 @@ def suggestion(post: dict[str, Any], latest: dict[str, Any] | None, reason: str)
     }
 
 
-def baselines(views_by_platform: dict[str, list[int]]) -> dict[str, dict[str, Any]]:
+def baselines(views_by_group: dict[str, list[int]]) -> dict[str, dict[str, Any]]:
+    """Median views per account id, or per platform name for the posts without an account."""
     return {
-        platform: {"median_views": statistics.median(views), "posts": len(views)}
-        for platform, views in views_by_platform.items()
+        group: {"median_views": statistics.median(views), "posts": len(views)}
+        for group, views in views_by_group.items()
         if views
     }
 
@@ -162,6 +182,7 @@ _ATTRIBUTES: tuple[tuple[str, str, Callable[[dict[str, Any]], str | None]], ...]
     ("search_keyword", "Search keyword", lambda post: post["search_keyword"] or "No keyword"),
     ("length", "Length", lambda post: _length(post["duration_seconds"])),
     ("platform", "Platform", lambda post: post["platform"]),
+    ("account", "Account", lambda post: post.get("account_label")),
 )
 
 
@@ -190,26 +211,37 @@ def what_wins(posts: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def analyse(
-    posts: list[dict[str, Any]], snapshots: list[dict[str, Any]], now: datetime
+    posts: list[dict[str, Any]],
+    snapshots: list[dict[str, Any]],
+    now: datetime,
+    accounts: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Each post with its snapshots, ratio to its platform's baseline and any warning; the
-    baselines; and what won."""
+    """Each post with its snapshots, ratio to its account's baseline (its platform's while it has
+    no account) and any warning; the baselines; and what won."""
+    names = {a["account_id"]: a for a in accounts or []}
     by_post: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for snapshot in snapshots:
         by_post[snapshot["post_id"]].append(snapshot)
-    views_by_platform: dict[str, list[int]] = defaultdict(list)
+    views_by_group: dict[str, list[int]] = defaultdict(list)
     references = {}
     for post in posts:
         references[post["post_id"]] = reference_views(post, by_post[post["post_id"]])
         if references[post["post_id"]] is not None:
-            views_by_platform[post["platform"]].append(references[post["post_id"]])
-    base = baselines(views_by_platform)
+            views_by_group[group_key(post)].append(references[post["post_id"]])
+    base = baselines(views_by_group)
+    for key, entry in base.items():
+        account = names.get(key)
+        entry.update(
+            account_id=account and key,
+            platform=account["platform"] if account else key,
+            label=account["label"] if account else key,
+        )
 
     described = []
     for post in posts:
         own = by_post[post["post_id"]]
         reference = references[post["post_id"]]
-        median = base.get(post["platform"], {}).get("median_views")
+        median = base.get(group_key(post), {}).get("median_views")
         ratio = round(reference / median, 2) if reference is not None and median else None
         rates = daily_views(post, own)
         reason = None
@@ -222,6 +254,7 @@ def analyse(
         described.append(
             {
                 **post,
+                "account_label": names.get(post.get("account_id") or "", {}).get("label"),
                 "source_label": KIND_LABELS[post["source_kind"]],
                 "age_days": round(_age(post, now).total_seconds() / 86400, 1),
                 "snapshots": own,
@@ -235,6 +268,7 @@ def analyse(
     return {
         "posts": described,
         "baselines": base,
+        "accounts": accounts or [],
         "wins": what_wins(described),
     }
 
@@ -261,9 +295,46 @@ class ResultService:
         self._media = media
         self._now = now
 
-    async def ledger(self) -> dict[str, Any]:
+    async def ledger(self, account: str | None = None) -> dict[str, Any]:
+        """The ledger; `account` is an account id, or "unassigned", to show only those posts."""
         posts = await self._repository.list_posts()
-        return analyse(posts, await self._repository.snapshots(), self._now())
+        if account is not None:
+            posts = [p for p in posts if (p["account_id"] or "unassigned") == account]
+        return analyse(
+            posts,
+            await self._repository.snapshots(),
+            self._now(),
+            await self._repository.list_accounts(),
+        )
+
+    async def accounts(self) -> list[dict[str, Any]]:
+        return await self._repository.list_accounts()
+
+    async def create_account(self, values: dict[str, Any]) -> dict[str, Any]:
+        if await self._repository.account_taken(values["platform"], values["label"]):
+            raise ResultConflict("This account is already listed")
+        account = {"niche": "", **values, "account_id": uuid4().hex}
+        await self._repository.create_account(account)
+        return await self._account(account["account_id"])
+
+    async def update_account(self, account_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """The label and the niche note change; the platform does not."""
+        current = await self._account(account_id)
+        label = changes.get("label", current["label"])
+        if await self._repository.account_taken(current["platform"], label, other_than=account_id):
+            raise ResultConflict("This account is already listed")
+        await self._repository.update_account(account_id, changes)
+        return await self._account(account_id)
+
+    async def delete_account(self, account_id: str) -> None:
+        if not await self._repository.delete_account(account_id):
+            raise ResultNotFound("No such account")
+
+    async def _account(self, account_id: str) -> dict[str, Any]:
+        account = await self._repository.get_account(account_id)
+        if account is None:
+            raise ResultNotFound("No such account")
+        return account
 
     async def create_post(self, values: dict[str, Any]) -> dict[str, Any]:
         kind, variant = values["source_kind"], values.get("variant_id")
@@ -271,6 +342,7 @@ class ResultService:
             raise ValueError(VARIANT_RULE)
         if not await self._repository.source_exists(kind, values["source_id"]):
             raise ResultNotFound("No such video, photo post or dub")
+        await check_account(self._repository, values.get("account_id"), values["platform"])
         if await self._repository.url_taken(values["post_url"]):
             raise ResultConflict("This post is already in the ledger")
         brief = (
@@ -302,6 +374,12 @@ class ResultService:
             changes["post_url"], other_than=post_id
         ):
             raise ResultConflict("This post is already in the ledger")
+        if changes.get("account_id") or "platform" in changes:
+            await check_account(
+                self._repository,
+                changes["account_id"] if "account_id" in changes else current["account_id"],
+                changes.get("platform", current["platform"]),
+            )
         if "post_url" in changes or "platform" in changes:
             changes["platform_post_id"] = self._platform_id(
                 changes.get("platform", current["platform"]),

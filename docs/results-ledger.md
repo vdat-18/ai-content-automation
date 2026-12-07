@@ -20,6 +20,7 @@ thắng trên **chính tài khoản của bạn**. Trang: **Results** trong dash
 |---|---|
 | Thứ được đăng | Video sản phẩm, biến thể hook (`hook_N`), bài ảnh, video trả lời bình luận (`reply_N`), bản im lặng (`silent`) của một dự án trong studio (`product_briefs`), hoặc một video lồng tiếng (`dub_projects`) |
 | Nền tảng | `tiktok`, `facebook`, `instagram`, `youtube` |
+| Tài khoản | Tùy chọn: tài khoản (ví dụ `@shop_a`) đã đăng bài; phải cùng nền tảng với bài. Bỏ trống: bài chưa gán tài khoản (xem phần Tài khoản) |
 | Link bài, thời điểm đăng | Link là duy nhất; với TikTok, mã video trong link được giữ để khớp CSV và extension |
 | Hook | Câu mở đầu. Bỏ trống với biến thể hook: lấy từ hook đã lưu trong studio |
 | Góc bán hàng | Bỏ trống: lấy `selling_angle` từ kịch bản của dự án |
@@ -51,13 +52,13 @@ theo dõi mới, đơn hàng, GMV. Tất cả đều không bắt buộc. Không
 
 ## Phân tích (code thường, không dùng AI)
 
-- **Mức thường (baseline)** của một nền tảng = trung vị lượt xem các bài của bạn trên nền tảng đó, mỗi
-  bài lấy ở **lần đo đầu tiên từ 24 giờ sau khi đăng** trở đi. Lấy lần đo gần mốc một ngày để các bài được
+- **Mức thường (baseline)** của một tài khoản = trung vị lượt xem các bài của tài khoản đó (bài chưa gán
+  tài khoản thì tính theo nền tảng), mỗi bài lấy ở **lần đo đầu tiên từ 24 giờ sau khi đăng** trở đi. Lấy lần đo gần mốc một ngày để các bài được
   so ở cùng độ tuổi, nên hãy đo mỗi bài vào khoảng 1 ngày sau khi đăng.
 - **Tỷ số** của một bài = lượt xem đó chia cho mức thường. Trên 1 là tốt hơn thường lệ. Mức thường dựa
   trên ít hơn 5 bài được đánh dấu là chưa đáng tin.
 - **Điều gì thắng**: nhóm các bài theo từng thuộc tính (dạng bài, kiểu video, kiểu hook, hook, góc bán
-  hàng, nhạc, từ khóa, độ dài, nền tảng), mỗi giá trị có số bài và trung vị tỷ số, xếp từ cao xuống. Nhóm có dưới 5 bài được gắn
+  hàng, nhạc, từ khóa, độ dài, nền tảng, tài khoản), mỗi giá trị có số bài và trung vị tỷ số, xếp từ cao xuống. Nhóm có dưới 5 bài được gắn
   "few": chưa đủ để kết luận.
 - **Cần làm mới**: một bài **từ 3 ngày tuổi** có tỷ số dưới 0,5, hoặc có lượt xem mỗi ngày giảm liên tục
   ba lần đo liền (lượt xem mỗi ngày tính giữa hai lần đo, bắt đầu từ 0 lúc đăng). Lượt xem giảm dần là
@@ -73,7 +74,28 @@ theo dõi mới, đơn hàng, GMV. Tất cả đều không bắt buộc. Không
 Các ngưỡng (`BASELINE_AGE`, `FEW_POSTS`, `LOW_RATIO`, `REVIEW_AGE`, `FALLING_STEPS`,
 `EARLY_EXIT_COMPLETION`) nằm trong `domains/marketing/products/results.py`.
 
+## Tài khoản
+
+Một tài khoản là một hồ sơ bạn đăng từ đó: nhãn (ví dụ `@shop_a`), nền tảng và ghi chú tùy chọn về nội dung
+của nó. Quản lý trong thẻ **Accounts** của trang Results; API `/api/v1/results/accounts` (GET, POST, PATCH,
+DELETE). Cặp (nền tảng, nhãn) là duy nhất; nền tảng của tài khoản không đổi được.
+
+- Vì sao: các tài khoản có độ lớn khác nhau, nên mức thường phải tính riêng từng tài khoản, và 2-5 bài mỗi
+  tuần là **trên mỗi tài khoản** (nghiên cứu Buffer). Trộn hai tài khoản làm tỷ số của tài khoản nhỏ bị
+  tài khoản lớn kéo lệch.
+- Bài đã đăng và bài trong lịch có cột `account_id` (rỗng được). Dữ liệu cũ giữ nguyên với `account_id`
+  rỗng, nghĩa là "chưa gán": nhóm theo nền tảng như trước. Tạo bài không có tài khoản vẫn chạy bình thường.
+- Mức thường, tỷ số, cờ "cần làm mới" và bảng "điều gì thắng" nhóm theo tài khoản khi bài có tài khoản,
+  theo nền tảng khi chưa gán. Khóa trong `baselines` là id tài khoản, hoặc tên nền tảng cho bài chưa gán
+  (mỗi mục có `label`). Gán tài khoản cho bài cũ thì mức thường của nhóm "nền tảng" và của tài khoản tách ra
+  và tính lại. Tỷ số đã chia cho mức thường của từng tài khoản nên so sánh được giữa các tài khoản, vì
+  vậy bảng "điều gì thắng" gộp mọi bài.
+- Trang Results có bộ lọc theo tài khoản (`GET /api/v1/results?account=<id>` hoặc `unassigned`).
+- Xóa một tài khoản **không** xóa bài: bài và kế hoạch của nó thành "chưa gán".
+- Cảnh báo đăng cùng một thứ trên hai tài khoản nằm ở lịch đăng (`docs/today-board.md`).
+
 ## Dữ liệu
 
 Bảng `marketing.published_posts` và `marketing.post_metrics` (migration `b3e8d1f6a9c4`). Xóa một bài thì
-xóa luôn các lần đo của nó.
+xóa luôn các lần đo của nó. Bảng `marketing.accounts` và cột `account_id` (khóa ngoại, xóa tài khoản
+thì đặt rỗng) của hai bảng bài đăng nằm trong migration `b5c8e1a3d7f9`.

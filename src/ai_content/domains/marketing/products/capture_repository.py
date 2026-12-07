@@ -87,3 +87,13 @@ class PostgresCaptureRepository:
         )
         async with self._engine.connect() as connection:
             return [dict(row._mapping) for row in await connection.execute(statement)]
+
+    async def linked_comments(self) -> list[dict[str, Any]]:
+        """Every comment that is linked to a post of the ledger."""
+        statement = (
+            select(*(post_comments.c[n] for n in COMMENT_COLUMNS))
+            .where(post_comments.c.post_id.is_not(None))
+            .order_by(post_comments.c.created_at, post_comments.c.comment_id)
+        )
+        async with self._engine.connect() as connection:
+            return [dict(row._mapping) for row in await connection.execute(statement)]

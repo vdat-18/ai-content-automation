@@ -26,9 +26,10 @@ PLAN_COLUMNS = (
     "planned_at",
     "status",
     "post_id",
+    "account_id",
 )
-# What was planned stays; only its time and platform move, and its outcome is recorded
-CHANGEABLE = frozenset({"platform", "planned_at", "status", "post_id"})
+# What was planned stays; only its time, platform and account move, and its outcome is recorded
+CHANGEABLE = frozenset({"platform", "planned_at", "status", "post_id", "account_id"})
 
 
 class PostgresTodayRepository:

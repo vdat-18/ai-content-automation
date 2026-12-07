@@ -62,6 +62,8 @@ class PostChanges(BaseModel):
     duration_seconds: int | None = Field(default=None, ge=1, le=3600)
     video_format: VideoFormat | None = None
     hook_type: HookType | None = None
+    # The account it was posted from; none keeps it unassigned
+    account_id: str | None = Field(default=None, max_length=64)
 
 
 class NewPost(PostChanges):
@@ -71,6 +73,16 @@ class NewPost(PostChanges):
     platform: Platform  # type: ignore[assignment]
     post_url: str = Field(pattern=_URL, max_length=2000)  # type: ignore[assignment]
     posted_at: AwareDatetime  # type: ignore[assignment]
+
+
+class AccountChanges(BaseModel):
+    label: str | None = Field(default=None, min_length=1, max_length=60, pattern=r"^\S(.*\S)?$")
+    niche: str | None = Field(default=None, max_length=200)
+
+
+class NewAccount(AccountChanges):
+    label: str = Field(min_length=1, max_length=60, pattern=r"^\S(.*\S)?$")  # type: ignore[assignment]
+    platform: Platform
 
 
 class ExportUpload(BaseModel):
@@ -100,9 +112,12 @@ _REQUIRED = (
 
 
 @router.get("")
-async def ledger(service: ResultService = Depends(get_result_service)) -> dict[str, Any]:
+async def ledger(
+    account: str | None = None, service: ResultService = Depends(get_result_service)
+) -> dict[str, Any]:
+    """`account` is an account id, or "unassigned", to show only those posts."""
     return {
-        **await service.ledger(),
+        **await service.ledger(account),
         "rules": {
             "few_posts": FEW_POSTS,
             "low_ratio": LOW_RATIO,
@@ -110,6 +125,48 @@ async def ledger(service: ResultService = Depends(get_result_service)) -> dict[s
             "early_exit_completion": EARLY_EXIT_COMPLETION,
         },
     }
+
+
+@router.get("/accounts")
+async def accounts(service: ResultService = Depends(get_result_service)) -> dict[str, Any]:
+    return {"items": await service.accounts()}
+
+
+@router.post("/accounts", status_code=201)
+async def create_account(
+    body: NewAccount, service: ResultService = Depends(get_result_service)
+) -> dict[str, Any]:
+    try:
+        return await service.create_account(body.model_dump(exclude_none=True))
+    except ResultConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@router.patch("/accounts/{account_id}")
+async def update_account(
+    account_id: str, body: AccountChanges, service: ResultService = Depends(get_result_service)
+) -> dict[str, Any]:
+    changes = body.model_dump(exclude_unset=True)
+    if changes.get("label", "") is None or changes.get("niche", "") is None:
+        raise HTTPException(status_code=422, detail="The label and the note cannot be null")
+    try:
+        return await service.update_account(account_id, changes)
+    except ResultNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    except ResultConflict as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@router.delete("/accounts/{account_id}")
+async def delete_account(
+    account_id: str, service: ResultService = Depends(get_result_service)
+) -> dict[str, bool]:
+    """Its posts and plans stay and become unassigned."""
+    try:
+        await service.delete_account(account_id)
+    except ResultNotFound as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return {"deleted": True}
 
 
 @router.post("/posts", status_code=201)
@@ -140,6 +197,8 @@ async def update_post(
         raise HTTPException(status_code=404, detail=str(error)) from error
     except ResultConflict as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 @router.delete("/posts/{post_id}")

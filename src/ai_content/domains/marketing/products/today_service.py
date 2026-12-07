@@ -8,10 +8,11 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+from .capture_repository import PostgresCaptureRepository
 from .media_store import MediaStore
 from .originality_repository import PostgresOriginalityRepository
 from .result_repository import PostgresResultRepository
-from .results import VARIANT_RULE, ResultService, variant_fits
+from .results import VARIANT_RULE, ResultService, check_account, variant_fits
 from .sample_repository import PostgresSampleRepository
 from .silent import SILENT_VARIANT
 from .today import (
@@ -19,6 +20,7 @@ from .today import (
     PLATFORMS,
     WEEKLY_MAX,
     WEEKLY_MIN,
+    account_names,
     build_board,
     output_name,
     plan_warnings,
@@ -26,6 +28,7 @@ from .today import (
 )
 from .today_repository import PostgresTodayRepository
 from .trends import TrendService
+from .weekly import build_week
 
 # Plans that were done or skipped stay on the calendar this long
 KEEP_FINISHED = timedelta(days=14)
@@ -51,6 +54,7 @@ class TodayService:
         media: MediaStore,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         today: Callable[[], date] = date.today,
+        captures: PostgresCaptureRepository | None = None,
     ) -> None:
         self._repository = repository
         self._results = results
@@ -61,13 +65,16 @@ class TodayService:
         self._media = media
         self._now = now
         self._today = today
+        self._captures = captures
 
     async def board(self) -> dict[str, Any]:
         projects = await self._repository.projects()
+        ledger = await self._results.ledger()
         board = build_board(
             now=self._now(),
             today=self._today(),
-            described=(await self._results.ledger())["posts"],
+            described=ledger["posts"],
+            accounts=ledger["accounts"],
             samples=await self._samples.list(),
             plans=await self._repository.list_plans(),
             finished=await self._finished(projects),
@@ -80,6 +87,23 @@ class TodayService:
             **board,
             "rules": {"weekly_min": WEEKLY_MIN, "weekly_max": WEEKLY_MAX, "close_days": CLOSE.days},
         }
+
+    async def week(self) -> dict[str, Any]:
+        """The review of the last 7 days: per account, with next actions."""
+        projects = await self._repository.projects()
+        ledger = await self._results.ledger()
+        return build_week(
+            now=self._now(),
+            today=self._today(),
+            described=ledger["posts"],
+            baselines=ledger["baselines"],
+            accounts=ledger["accounts"],
+            plans=await self._repository.list_plans(),
+            samples=await self._samples.list(),
+            finished=await self._finished(projects),
+            comments=await self._captures.linked_comments() if self._captures else [],
+            titles=await self._repository.titles(),
+        )
 
     async def plans(self) -> list[dict[str, Any]]:
         """Plans still to do, and those done or skipped in the last 14 days, soonest first."""
@@ -94,12 +118,19 @@ class TodayService:
             raise ValueError(VARIANT_RULE)
         if not await self._result_repository.source_exists(kind, values["source_id"]):
             raise PlanNotFound("No such video, photo post or dub")
+        await check_account(self._result_repository, values.get("account_id"), values["platform"])
         plan = {"variant_id": None, **values, "plan_id": uuid4().hex, "status": "planned"}
         await self._repository.create_plan(plan)
         return await self._described(plan["plan_id"])
 
     async def reschedule(self, plan_id: str, changes: dict[str, Any]) -> dict[str, Any]:
-        await self._open_plan(plan_id)
+        plan = await self._open_plan(plan_id)
+        if changes.get("account_id") or "platform" in changes:
+            await check_account(
+                self._result_repository,
+                changes.get("account_id") or plan["account_id"],
+                changes.get("platform", plan["platform"]),
+            )
         await self._repository.update_plan(plan_id, changes)
         return await self._described(plan_id)
 
@@ -116,6 +147,7 @@ class TodayService:
                 "post_url": post_url,
                 "posted_at": posted_at or self._now(),
                 **({"variant_id": plan["variant_id"]} if plan["variant_id"] else {}),
+                **({"account_id": plan["account_id"]} if plan["account_id"] else {}),
             }
         )
         await self._repository.update_plan(plan_id, {"status": "done", "post_id": post["post_id"]})
@@ -147,14 +179,16 @@ class TodayService:
         self, plan: dict[str, Any], everything: list[dict[str, Any]]
     ) -> dict[str, Any]:
         titles = await self._repository.titles()
+        names = account_names(await self._result_repository.list_accounts())
         warnings = []
         if plan["status"] == "planned":
             fingerprints = {f["output_id"]: f for f in await self._originality.all()}
             warnings = plan_warnings(
-                plan, (await self._results.ledger())["posts"], everything, fingerprints
+                plan, (await self._results.ledger())["posts"], everything, fingerprints, names
             )
         return {
             **plan,
+            "account_label": names.get(plan["account_id"] or ""),
             "name": output_name(plan["source_kind"], plan["source_id"], plan["variant_id"], titles),
             "platform_name": PLATFORMS[plan["platform"]],
             "link": source_link(plan["source_kind"], plan["source_id"]),

@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ai_content.platform.database.schema import (
+    accounts,
     dub_projects,
     post_metrics,
     product_briefs,
@@ -33,7 +34,9 @@ POST_COLUMNS = (
     "duration_seconds",
     "video_format",
     "hook_type",
+    "account_id",
 )
+ACCOUNT_COLUMNS = ("account_id", "label", "platform", "niche")
 # What was posted never changes; record another post instead
 CHANGEABLE = frozenset(POST_COLUMNS) - {"post_id", "source_kind", "source_id", "variant_id"}
 SNAPSHOT_COLUMNS = ("snapshot_id", "post_id", "captured_at", "source", *METRICS)
@@ -137,3 +140,51 @@ class PostgresResultRepository:
         )
         async with self._engine.connect() as connection:
             return [_plain(row, SNAPSHOT_COLUMNS) for row in (await connection.execute(statement))]
+
+    async def list_accounts(self) -> list[dict[str, Any]]:
+        statement = select(*(accounts.c[n] for n in ACCOUNT_COLUMNS)).order_by(
+            accounts.c.platform, accounts.c.label
+        )
+        async with self._engine.connect() as connection:
+            return [
+                dict(zip(ACCOUNT_COLUMNS, row, strict=True))
+                for row in await connection.execute(statement)
+            ]
+
+    async def get_account(self, account_id: str) -> dict[str, Any] | None:
+        statement = select(*(accounts.c[n] for n in ACCOUNT_COLUMNS)).where(
+            accounts.c.account_id == account_id
+        )
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).one_or_none()
+        return dict(zip(ACCOUNT_COLUMNS, row, strict=True)) if row else None
+
+    async def account_taken(self, platform: str, label: str, other_than: str = "") -> bool:
+        statement = select(accounts.c.account_id).where(
+            accounts.c.platform == platform,
+            accounts.c.label == label,
+            accounts.c.account_id != other_than,
+        )
+        async with self._engine.connect() as connection:
+            return (await connection.execute(statement)).first() is not None
+
+    async def create_account(self, values: dict[str, Any]) -> None:
+        async with self._engine.begin() as connection:
+            await connection.execute(insert(accounts).values(**values))
+
+    async def update_account(self, account_id: str, changes: dict[str, Any]) -> bool:
+        statement = (
+            update(accounts)
+            .where(accounts.c.account_id == account_id)
+            .values(**changes, updated_at=func.now())
+        )
+        async with self._engine.begin() as connection:
+            return (await connection.execute(statement)).rowcount > 0
+
+    async def delete_account(self, account_id: str) -> bool:
+        """The posts and plans of the account become unassigned."""
+        async with self._engine.begin() as connection:
+            result = await connection.execute(
+                delete(accounts).where(accounts.c.account_id == account_id)
+            )
+        return result.rowcount > 0
