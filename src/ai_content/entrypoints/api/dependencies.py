@@ -20,6 +20,7 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 from ai_content.domains.marketing.products.briefing import ContentBriefWriter
 from ai_content.domains.marketing.products.clip_check import ClipChecker
 from ai_content.domains.marketing.products.clips import VideoClient
+from ai_content.domains.marketing.products.comments import CommentService
 from ai_content.domains.marketing.products.costs import load_prices
 from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel
@@ -32,6 +33,7 @@ from ai_content.domains.marketing.products.keyframes import (
     KeyframeGenerator,
     KeyframeImageClient,
 )
+from ai_content.domains.marketing.products.keywords import KeywordService
 from ai_content.domains.marketing.products.knowledge import BamlKnowledgeCurator
 from ai_content.domains.marketing.products.media_store import MediaStore, S3RemoteMedia
 from ai_content.domains.marketing.products.originality import OriginalityGuard
@@ -577,3 +579,11 @@ async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
 
 async def get_trend_service(request: Request) -> AsyncIterator[TrendService]:
     yield TrendService(_postgres_runtime(request).trend_repository)
+
+
+async def get_keyword_service(request: Request) -> AsyncIterator[KeywordService]:
+    yield KeywordService(_postgres_runtime(request).capture_repository)
+
+
+async def get_comment_service(request: Request) -> AsyncIterator[CommentService]:
+    yield CommentService(_postgres_runtime(request).capture_repository)

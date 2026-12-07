@@ -4,6 +4,7 @@ import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { useBriefs } from "../hooks/useStudio";
 import { useTrendActions, useTrends } from "../hooks/useTrends";
 import type { BriefRecord } from "../types/studio";
+import { SearchSuggestions } from "./trends/SearchSuggestions";
 import type { Factor, TrendKeyword, TrendOverview, TrendProduct, TrendSettings, TrendSource } from "../types/trends";
 
 const FACTORS: [Factor, string][] = [["room", "Room (sales per creator)"], ["growth", "Growth"], ["commission", "Commission"], ["price", "Price band"], ["sample", "Free sample"]];
@@ -33,6 +34,7 @@ export function TrendsPage() {
         <Empty icon={<TrendingUp size={32} aria-hidden="true" />} title="No trend products yet" text="Open a product list on FastMoss or Kalodata, wait for it to load and press “Send these trends to the tool” in the extension." />
       )}
       {keywords.length > 0 && <KeywordTable keywords={keywords} />}
+      <SearchSuggestions />
     </div>
   );
 }

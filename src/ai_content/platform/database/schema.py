@@ -324,6 +324,53 @@ trend_signals = Table(
 Index("ix_trend_signals_kind", trend_signals.c.kind, trend_signals.c.captured_at)
 Index("ix_trend_signals_product_ref", trend_signals.c.product_ref)
 
+# What TikTok's search box and related searches showed for a query the user typed, one row per
+# capture: suggestions is a list of {term, kind} with kind suggestion, related or others_searched
+keyword_suggestions = Table(
+    "keyword_suggestions",
+    metadata,
+    Column("capture_id", Text, primary_key=True),
+    Column("seed", Text, nullable=False),
+    # The seed lowercased with its spaces collapsed, to group captures of the same query
+    Column("seed_key", Text, nullable=False),
+    Column("suggestions", JSONB, nullable=False),
+    Column("captured_at", DateTime(timezone=True), nullable=False),
+    Column("page_url", Text, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    schema="marketing",
+)
+Index(
+    "ix_keyword_suggestions_seed", keyword_suggestions.c.seed_key, keyword_suggestions.c.captured_at
+)
+
+# Comments the extension read under the user's own video; a comment is kept once per video and
+# updated when read again. No commenter name is kept.
+post_comments = Table(
+    "post_comments",
+    metadata,
+    Column("comment_id", Text, primary_key=True),
+    # The ledger post when one has this video's address or id; kept when the post is removed
+    Column(
+        "post_id",
+        Text,
+        ForeignKey("marketing.published_posts.post_id", ondelete="SET NULL"),
+    ),
+    Column("video_url", Text, nullable=False),
+    # The TikTok video id of the address, else the address without its query
+    Column("video_key", Text, nullable=False),
+    # The comment's text lowercased with its spaces collapsed
+    Column("comment_key", Text, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("likes", BigInteger),
+    Column("author_replied", Boolean, nullable=False, server_default=sql_text("false")),
+    Column("time_text", Text),
+    Column("captured_at", DateTime(timezone=True), nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    UniqueConstraint("video_key", "comment_key"),
+    schema="marketing",
+)
+Index("ix_post_comments_post", post_comments.c.post_id)
+
 # The user's weights of the opportunity score: one row
 trend_settings = Table(
     "trend_settings",
@@ -546,6 +593,8 @@ __all__ = [
     "post_metrics",
     "trend_signals",
     "trend_settings",
+    "keyword_suggestions",
+    "post_comments",
     "reference_images",
     "reference_profiles",
     "reference_searches",

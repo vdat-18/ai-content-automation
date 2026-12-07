@@ -212,6 +212,80 @@ document.getElementById("trends-send").addEventListener("click", () => {
     });
   });
 });
+const KEYWORDS_API = "http://127.0.0.1:8000/api/v1/keywords/capture";
+document.getElementById("search-send").addEventListener("click", () => {
+  const note = document.getElementById("search-note");
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (!tab?.id || !(tab.url || "").startsWith("https://www.tiktok.com/search")) {
+      note.textContent = "Search for a phrase on tiktok.com first.";
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: "search-read" }, async (found) => {
+      if (chrome.runtime.lastError || !found) {
+        note.textContent = "Reload the TikTok search tab (F5), then try again.";
+        return;
+      }
+      if (!found.ok) {
+        note.textContent = found.reason;
+        return;
+      }
+      note.textContent = "Sending...";
+      try {
+        const response = await fetch(KEYWORDS_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ seed: found.seed, page_url: found.pageUrl, suggestions: found.suggestions }),
+        });
+        const report = await response.json();
+        if (!response.ok) note.textContent = `Not saved: ${typeof report.detail === "string" ? report.detail : response.status}`;
+        else note.textContent = `Saved ${report.saved} suggestions for "${report.seed}". See the Trends page.`;
+      } catch (error) {
+        note.textContent = `Could not reach the API: ${error}`;
+      }
+    });
+  });
+});
+const COMMENTS_API = "http://127.0.0.1:8000/api/v1/comments/capture";
+document.getElementById("comments-send").addEventListener("click", () => {
+  const note = document.getElementById("comments-note");
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    const url = tab?.url || "";
+    if (!tab?.id || !/^https:\/\/www\.tiktok\.com\/(@[^/]+\/video\/|tiktokstudio\/comment)/.test(url)) {
+      note.textContent = "Open one of your own videos, or the TikTok Studio comments page, first.";
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: "comments-read" }, async (found) => {
+      if (chrome.runtime.lastError || !found) {
+        note.textContent = "Reload the TikTok tab (F5), then try again.";
+        return;
+      }
+      if (!found.ok) {
+        note.textContent = found.reason;
+        return;
+      }
+      const videoUrl = found.videoUrl || document.getElementById("comments-video").value.trim();
+      if (!videoUrl) {
+        note.textContent = "This page does not show which video the comments are under. Paste the video link above, then press again.";
+        return;
+      }
+      note.textContent = "Sending...";
+      try {
+        const response = await fetch(COMMENTS_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ video_url: videoUrl, comments: found.comments }),
+        });
+        const report = await response.json();
+        if (!response.ok) note.textContent = `Not saved: ${typeof report.detail === "string" ? report.detail : response.status}`;
+        else note.textContent = report.post_id ? `Saved ${report.saved} comments. See them under the post on the Results page.` : `Saved ${report.saved} comments. Add this video on the Results page to see them there.`;
+      } catch (error) {
+        note.textContent = `Could not reach the API: ${error}`;
+      }
+    });
+  });
+});
 document.getElementById("capture").addEventListener("click", () => {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (tabs[0]?.id) sendToTab(tabs[0].id, { type: "capture-now" });
