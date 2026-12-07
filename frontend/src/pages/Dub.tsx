@@ -5,6 +5,7 @@ import { OriginalityNote } from "../components/OriginalityNote";
 import { PreflightCard } from "../components/PreflightCard";
 import { Empty, ErrorNote, PageHead, PostingChecklist, Skeleton, Spinner } from "../components/ui";
 import { DEFAULT_OPTIONS, DUB_API, useDub, useDubActions, useDubAllWaiting, useDubBatch, useDubs, useDubUsage, type DubUpload } from "../hooks/useDub";
+import { webUrl } from "../lib/links";
 import type { DubOptions, DubRecord, DubStatus } from "../types/dub";
 
 const STATUS: Record<DubStatus, [string, string]> = {
@@ -165,7 +166,7 @@ function DubDetail({ dubId }: { dubId: string }) {
   return (
     <div className="stack">
       <p className="muted small">
-        {"Source: "}<a href={record.source_url} target="_blank" rel="noopener noreferrer">{record.source_url}</a>
+        {"Source: "}{webUrl(record.source_url) ? <a href={webUrl(record.source_url)} target="_blank" rel="noopener noreferrer">{record.source_url}</a> : record.source_url}
       </p>
       {record.status === "failed" && <div className="notice notice-error" role="alert">{record.message}</div>}
       {running && <div className="notice"><Spinner />{record.message || "Working…"}</div>}
