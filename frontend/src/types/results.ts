@@ -40,6 +40,14 @@ export interface PostAttributes {
   hook_type: HookType | "";
 }
 
+export interface BestHours {
+  measured: number;
+  /** measured posts still missing before a window is named */
+  needed: number;
+  /** Vietnam-time window with the best median views ratio; null while there are too few posts */
+  best: { start_hour: number; end_hour: number; posts: number; median_ratio: number } | null;
+}
+
 export interface Account {
   account_id: string;
   /** such as @shop_a */

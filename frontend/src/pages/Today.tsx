@@ -2,7 +2,7 @@ import { CalendarCheck, CalendarPlus, Check, Download, Pencil, SkipForward, Tras
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
-import { useAccounts } from "../hooks/useResults";
+import { useAccounts, useBestHours } from "../hooks/useResults";
 import { TODAY_API, useBoard, usePlanActions, usePlans } from "../hooks/useToday";
 import type { Account, Platform } from "../types/results";
 import type { Board, Cadence, FixFirst, Plan, PlanChanges, Todo, TodoKind, TodoSource } from "../types/today";
@@ -194,6 +194,7 @@ function PlanForm({ ready, accounts, chosen, onChoose, add, busy }: {
       </label>
       <label className="field">Post at<input className="input" type="datetime-local" required value={when} onChange={(event) => setWhen(event.target.value)} /></label>
       <button className="btn btn-primary" type="submit" disabled={busy || !chosen}><CalendarPlus size={16} aria-hidden="true" />Add to calendar</button>
+      <div style={{ flexBasis: "100%" }}><BestWindow accountId={account} when={when} setWhen={setWhen} /></div>
     </form>
   );
 }
@@ -251,6 +252,24 @@ function PlanCard({ plan, accounts, actions }: { plan: Plan; accounts: Account[]
   );
 }
 
+/** Hint from the account's own history; "Use" moves the time field to the window start, which is a Vietnam-time hour. */
+function BestWindow({ accountId, when, setWhen }: { accountId: string; when: string; setWhen: (value: string) => void }) {
+  const hours = useBestHours(accountId);
+  if (!accountId || !hours.data) return null;
+  const { best, needed } = hours.data;
+  if (!best) return <p className="muted small">{`Best posting hour: ${needed} more measured ${needed === 1 ? "post" : "posts"} on this account needed to suggest one.`}</p>;
+  const use = () => {
+    if (!when) return;
+    const moment = new Date(`${when.slice(0, 10)}T${String(best.start_hour).padStart(2, "0")}:00:00+07:00`);
+    setWhen(toLocalInput(moment));
+  };
+  return (
+    <p className="muted small">
+      {`Your best window: ${best.start_hour}-${best.end_hour}h (${best.posts} posts), from this account's own history, not a rule for everyone. `}
+      <button className="btn btn-sm" type="button" onClick={use}>Use</button>
+    </p>
+  );
+}
 function PlanEdit({ plan, accounts, save, busy, done }: {
   plan: Plan;
   accounts: Account[];
@@ -282,6 +301,7 @@ function PlanEdit({ plan, accounts, save, busy, done }: {
       </label>
       <label className="field">Post at<input className="input" type="datetime-local" required value={when} onChange={(event) => setWhen(event.target.value)} /></label>
       <button className="btn btn-sm btn-primary" type="submit" disabled={busy || !when}>Save</button>
+      <div style={{ flexBasis: "100%" }}><BestWindow accountId={account} when={when} setWhen={setWhen} /></div>
     </form>
   );
 }

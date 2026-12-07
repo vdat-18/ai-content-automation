@@ -23,10 +23,14 @@ from .media_store import MediaStore
 from .post_costs import median_per_1k, post_cost, source_costs
 from .result_metrics import METRICS, Reading, read_export, read_labels, same_url, tiktok_video_id
 from .result_repository import CHANGEABLE, PostgresResultRepository
+from .samples import vietnam_hour
 from .winning_hooks import hook_lists, product_ids
 
 BASELINE_AGE = timedelta(hours=24)
 FEW_POSTS = 5
+WINDOW_HOURS = 3
+# A window needs this many measured posts to be named: one lucky post is not a pattern
+MIN_WINDOW_POSTS = 2
 LOW_RATIO = 0.5
 REVIEW_AGE = timedelta(days=3)
 # Three daily view counts in a row, each lower than the one before
@@ -295,6 +299,30 @@ def analyse(
     }
 
 
+def best_hours(posts: list[dict[str, Any]]) -> dict[str, Any]:
+    """The Vietnam-time window with the highest median ratio among the measured posts of one
+    account (posts as returned by `analyse`). Needs FEW_POSTS measured posts; the result comes only
+    from this account's own history."""
+    measured = [p for p in posts if p["ratio"] is not None]
+    if len(measured) < FEW_POSTS:
+        return {"measured": len(measured), "needed": FEW_POSTS - len(measured), "best": None}
+    windows: dict[int, list[float]] = defaultdict(list)
+    for post in measured:
+        windows[vietnam_hour(post["posted_at"]) // WINDOW_HOURS * WINDOW_HOURS].append(post["ratio"])
+    rows = [
+        {
+            "start_hour": start,
+            "end_hour": start + WINDOW_HOURS,
+            "posts": len(ratios),
+            "median_ratio": round(statistics.median(ratios), 2),
+        }
+        for start, ratios in windows.items()
+        if len(ratios) >= MIN_WINDOW_POSTS
+    ]
+    rows.sort(key=lambda row: (-row["median_ratio"], -row["posts"], row["start_hour"]))
+    return {"measured": len(measured), "needed": 0, "best": rows[0] if rows else None, "windows": rows}
+
+
 def _report(reading: Reading, imported: int, unmatched: list[dict[str, Any]]) -> dict[str, Any]:
     return {
         "matched_columns": reading.matched,
@@ -333,6 +361,11 @@ class ResultService:
             await self.source_costs(),
             posts_per_source,
         )
+
+    async def best_hours(self, account_id: str) -> dict[str, Any]:
+        """Best posting window of an account; ratios are against that account's own baseline."""
+        await self._account(account_id)
+        return best_hours((await self.ledger(account_id))["posts"])
 
     async def hooks(self) -> dict[str, Any]:
         """The hooks that won, and those to avoid, with the title of their product."""

@@ -1,7 +1,7 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
@@ -19,6 +19,7 @@ from ai_content.domains.marketing.products.result_metrics import (
 from ai_content.domains.marketing.products.results import (
     ResultService,
     analyse,
+    best_hours,
     daily_views,
     reference_views,
     steadily_falling,
@@ -462,3 +463,40 @@ def test_a_snapshot_or_a_post_can_be_removed(client: TestClient) -> None:
     assert client.delete(f"{API}/posts/{post_id}").json() == {"deleted": True}
     assert client.get(API).json()["posts"] == []
     assert client.delete(f"{API}/posts/{post_id}").status_code == 404
+
+
+# Best posting hours
+
+
+def _at_vietnam_hour(post_id: str, hour: int, views: int) -> tuple[dict, dict]:
+    post = _post(post_id, days_ago=3, account_id="acc")
+    post["posted_at"] = datetime(2026, 12, 4, hour, tzinfo=timezone(timedelta(hours=7)))
+    return post, _shot(post, 25, views)
+
+
+def test_best_hours_names_the_window_with_the_best_median_ratio_in_vietnam_time() -> None:
+    pairs = [
+        _at_vietnam_hour("1", 19, 3000),
+        _at_vietnam_hour("2", 20, 2000),
+        _at_vietnam_hour("3", 7, 500),
+        _at_vietnam_hour("4", 8, 400),
+        _at_vietnam_hour("5", 13, 1000),
+    ]
+    result = best_hours(analyse([p for p, _ in pairs], [s for _, s in pairs], NOW)["posts"])
+    assert (result["measured"], result["needed"]) == (5, 0)
+    assert (result["best"]["start_hour"], result["best"]["end_hour"]) == (18, 21)
+    assert result["best"]["posts"] == 2
+    assert [w["start_hour"] for w in result["windows"]] == [18, 6]
+
+
+def test_best_hours_needs_five_measured_posts_and_says_how_many_more() -> None:
+    pairs = [_at_vietnam_hour(str(n), 20, 1000) for n in range(3)]
+    result = best_hours(analyse([p for p, _ in pairs], [s for _, s in pairs], NOW)["posts"])
+    assert result == {"measured": 3, "needed": 2, "best": None}
+
+
+def test_best_hours_endpoint_is_404_for_an_unknown_account(client: TestClient) -> None:
+    assert client.get(f"{API}/best-hours", params={"account_id": "nope"}).status_code == 404
+    account = client.post(f"{API}/accounts", json={"platform": "tiktok", "label": "@me"}).json()
+    body = client.get(f"{API}/best-hours", params={"account_id": account["account_id"]}).json()
+    assert body == {"measured": 0, "needed": 5, "best": None}
