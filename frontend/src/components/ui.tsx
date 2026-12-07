@@ -49,3 +49,17 @@ export function ErrorNote({ error }: { error: unknown }) {
     </div>
   );
 }
+
+export function PostingChecklist({ steps }: { steps?: string[] }) {
+  if (!steps?.length) return null;
+  return (
+    <div className="notice">
+      <strong>Before you post</strong>
+      <ol>
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+      </ol>
+    </div>
+  );
+}

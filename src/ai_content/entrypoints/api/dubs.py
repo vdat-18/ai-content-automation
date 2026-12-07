@@ -149,6 +149,7 @@ class DubRequest(BaseModel):
     captions: bool = True
     music: bool = True
     original: bool = False
+    ad_label: bool = True  # the video sells something: "Quảng cáo" on the picture
 
 
 class TranslateRequest(DubRequest):
@@ -175,6 +176,7 @@ async def translate(
                 captions=options.captions,
                 music=options.music,
                 original=options.original,
+                ad_label=options.ad_label,
             )
 
     return await _start(request, service, dub_id, step)
@@ -196,7 +198,12 @@ async def dub_video(
         service,
         dub_id,
         lambda s: s.dub(
-            dub_id, _media_root(), captions=body.captions, music=body.music, original=body.original
+            dub_id,
+            _media_root(),
+            captions=body.captions,
+            music=body.music,
+            original=body.original,
+            ad_label=body.ad_label,
         ),
     )
 

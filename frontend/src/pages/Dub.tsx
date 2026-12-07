@@ -1,7 +1,7 @@
 import { Download, Languages, Mic, Play, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Empty, ErrorNote, PageHead, Skeleton, Spinner } from "../components/ui";
+import { Empty, ErrorNote, PageHead, PostingChecklist, Skeleton, Spinner } from "../components/ui";
 import { DEFAULT_OPTIONS, DUB_API, useDub, useDubActions, useDubAllWaiting, useDubBatch, useDubs, useDubUsage, type DubUpload } from "../hooks/useDub";
 import type { DubOptions, DubRecord, DubStatus } from "../types/dub";
 
@@ -58,6 +58,7 @@ function OptionBoxes({ options, onChange, disabled }: { options: DubOptions; onC
       {box("captions", "Burn in captions")}
       {box("music", "Add background music")}
       {box("original", "Keep the original sound quietly")}
+      {box("ad_label", "Mark as an ad (Quảng cáo)")}
     </div>
   );
 }
@@ -260,6 +261,7 @@ function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
         </label>
       ))}
       <p className="muted small">{post.hashtags.join(" ")}</p>
+      <PostingChecklist steps={post.checklist} />
       <div className="row">
         <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
         <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>

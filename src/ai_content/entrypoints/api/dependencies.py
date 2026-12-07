@@ -20,7 +20,8 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 from ai_content.domains.marketing.products.briefing import ContentBriefWriter
 from ai_content.domains.marketing.products.clip_check import ClipChecker
 from ai_content.domains.marketing.products.clips import VideoClient
-from ai_content.domains.marketing.products.dubbing import DubModel, load_flagged_words
+from ai_content.domains.marketing.products.disclosure import load_flagged_words
+from ai_content.domains.marketing.products.dubbing import DubModel
 from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.embedding import ImageEmbedder
 from ai_content.domains.marketing.products.image_review import ReferenceImageReviewer
@@ -453,7 +454,7 @@ async def dub_scope(postgres: Any) -> AsyncIterator[DubService]:
         _remote_media(settings),
         AIUsageTracker(postgres.ai_usage_repository),
         ledger=postgres.ai_usage_repository,
-        flagged_words=load_flagged_words(settings.config_dir / "dub_flagged_words.json"),
+        flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
     )
 
 
@@ -491,6 +492,7 @@ async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogSe
         voice_shortener=_voice_shortener(settings),
         shot_aligner=_shot_aligner(settings),
         usage=AIUsageTracker(postgres.ai_usage_repository),
+        flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
     )
 
 

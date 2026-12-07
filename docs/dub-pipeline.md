@@ -18,7 +18,7 @@ and post it with the source credited. Page: **Dub video** in the dashboard. API:
    fits the piece. A line over the limit is shortened by the voice shortener. Pieces too short to say
    anything are dropped and their time goes to the piece before them.
    The prompt asks for modest claims. Then every line is checked against
-   `config/dub_flagged_words.json` (absolute claims, medical promises, other apps, gifts for a tap,
+   `config/flagged_words.json` (absolute claims, medical promises, other apps, gifts for a tap,
    from rule `product-ad-7-claims-safety`); a line that says one gets `flags` and is shown in red.
    Nothing is rewritten by itself.
 3. **Check the lines** (`PUT /{id}/lines`). Only the Vietnamese text changes; times stay, and the
@@ -31,13 +31,24 @@ and post it with the source credited. Page: **Dub video** in the dashboard. API:
    background music is added under the voice the same way. Captions follow the voice, and a credit line
    `Nguồn: <creator or site>` stays on the picture for the whole video. `WriteDubPost` writes three captions
    and hashtags; each caption ends with the credit and the source address.
-5. **Post.** `GET /{id}/package` is a zip with `video.mp4`, `cover.jpg`, `caption.txt` and `source.txt`.
-   Nothing is posted for you; add TikTok's AI-generated label when you post. `flagged_pieces` lists
-   the lines to rewrite first.
+5. **Post.** `GET /{id}/package` is a zip with `video.mp4`, `cover.jpg`, `caption.txt`, `source.txt`
+   and `checklist.txt`. Nothing is posted for you. `flagged_pieces` lists the lines to rewrite first;
+   the checklist names the TikTok settings to switch on (AI-generated content, branded content).
+
+## Disclosure
+
+Every finished video, dubbed or made by the product-ad flow, carries an AI mark in the MP4 metadata
+(`comment`, `description`, `ai_generated=true`, `ai_disclosure`; read it with
+`ffprobe -show_entries format_tags`), as the AI Law 134/2025 asks. It is plain metadata, not C2PA: the
+decree that fixes the format was not out yet. With `ad_label: true` (the default) "Quảng cáo" stays in
+the top right corner of the picture and `#quangcao` is the first hashtag, as the Advertising Law
+75/2025 asks of an ad. Set `ad_label: false` for a video that sells nothing. The word list
+`config/flagged_words.json` is shared with the product-ad flow, whose post package lists the shots and
+captions that say a listed word under `flagged`.
 
 ## Many videos
 
-`POST /{id}/translate` with `{"then_dub": true, "captions": …, "music": …, "original": …}` goes on to
+`POST /{id}/translate` with `{"then_dub": true, "captions": …, "music": …, "original": …, "ad_label": …}` goes on to
 the dubbed video without stopping for the lines (they can still be changed and dubbed again). The page
 uses it for "Translate and dub them by themselves" and "Dub all waiting". The server works on one video
 at a time; the others show "Waiting for the video before it".

@@ -97,7 +97,8 @@ throwaway stack to prove it works. `deploy/systemd/` has a daily timer for a ser
 ## Responsible use
 
 - Use a person's face only with their consent. The dashboard asks you to confirm you have the rights.
-- Label AI-generated content as TikTok requires.
+- Label AI-generated content as TikTok requires. Each finished video carries an AI mark in its metadata,
+  shows "Quảng cáo" when it sells something, and comes with a posting checklist (see `docs/dub-pipeline.md`).
 - Dubbing: crediting a source is not a licence. Dub only videos you own, that are licensed for reuse, or whose creator agreed.
 - The extension collects pages from TikTok Shop and Pinterest while you are logged in. Check their terms
   of service before you use it. You are responsible for how you use it.

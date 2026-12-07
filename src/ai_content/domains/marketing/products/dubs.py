@@ -25,6 +25,7 @@ from ai_content.platform.ai_usage import (
 )
 
 from .clips import cover_frame, video_seconds
+from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .dub_repository import PostgresDubRepository
 from .dubbing import (
     MAX_SECONDS,
@@ -35,7 +36,6 @@ from .dubbing import (
     clean_creator,
     credit_text,
     cut_video,
-    flagged,
     listen,
     make_voice_track,
     mix_video,
@@ -263,10 +263,14 @@ class DubService:
         captions: bool = True,
         music: bool = True,
         original: bool = False,
+        ad_label: bool = True,
     ) -> dict[str, Any]:
         """Read the lines aloud, mix them over the picture and write the post text.
 
-        With `original`, the sound of the source stays quietly under the new voice.
+        With `original`, the sound of the source stays quietly under the new voice. With
+        `ad_label` (a video that sells something), "Quảng cáo" stays on the picture and #quangcao
+        leads the hashtags. The source line is on the picture either way, and the file carries
+        the AI mark.
         """
         record = await self._repository.get(dub_id)
         if record is None:
@@ -308,10 +312,11 @@ class DubService:
             voice,
             output,
             total=total,
-            cues=caption_cues(spoken, total, credit) if captions else None,
+            cues=caption_cues(spoken, total, credit, words=captions, ad_label=ad_label),
             music=music,
             original=original,
         )
+        await disclose(output, dubbed=True, ad_label=False)  # the label is already drawn
         await cover_frame(output, folder / "cover.jpg")
         for name in ("dub.mp4", "cover.jpg"):
             await store.push(f"{_folder(dub_id)}/{name}")
@@ -320,15 +325,19 @@ class DubService:
         post = await self._model.write_post(" ".join(texts), credit)
         await self._count(dub_id, "post", "llm", self._model, 1)
         link = f"{credit}\n{record['source_url']}"
+        captions_out = [f"{caption}\n\n{link}" for caption in post["captions"]]
+        said = [flagged(text, self._flagged_words) for text in texts + post["captions"]]
         package = {
-            "captions": [f"{caption}\n\n{link}" for caption in post["captions"]],
-            "hashtags": post["hashtags"],
+            "captions": captions_out,
+            "hashtags": with_ad_hashtag(post["hashtags"]) if ad_label else post["hashtags"],
             "credit": credit,
             "ai_label_reminder": AI_LABEL_REMINDER,
             "too_fast_pieces": [i + 1 for i, item in enumerate(spoken) if item.overflow],
-            "flagged_pieces": [
-                i + 1 for i, text in enumerate(texts) if flagged(text, self._flagged_words)
-            ],
+            "flagged_pieces": [i + 1 for i, words in enumerate(said[: len(texts)]) if words],
+            "checklist": posting_checklist(
+                dubbed=True, ad=ad_label, flagged=[word for words in said for word in words]
+            ),
+            "disclosure": {"ai_mark": True, "ad_label": ad_label},
         }
         await self._repository.update(dub_id, status="ready", message="", package=package)
         return await self._record(dub_id)
@@ -379,6 +388,8 @@ class DubService:
                 archive.write(cover, "cover.jpg")
             archive.writestr("caption.txt", text + "\n")
             archive.writestr("source.txt", source)
+            steps = package.get("checklist") or posting_checklist(dubbed=True)
+            archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
 
     async def remove(self, dub_id: str, media_root: Path) -> bool:

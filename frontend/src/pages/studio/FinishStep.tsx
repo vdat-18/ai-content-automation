@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
 import { useState } from "react";
-import { ErrorNote } from "../../components/ui";
+import { ErrorNote, PostingChecklist } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
@@ -100,6 +100,12 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
                   <p>{pack.hashtags.join(" ")}</p>
                   <button className="btn btn-sm" onClick={() => copy("tags", pack.hashtags.join(" "))}><Copy size={14} aria-hidden="true" />{copied === "tags" ? "Copied" : "Copy"}</button>
                 </div>
+                {(pack.flagged ?? []).length > 0 && (
+                  <div className="notice notice-error" role="alert">
+                    {`Words TikTok does not allow: ${(pack.flagged ?? []).map((item) => `${item.where} (${item.words.join(", ")})`).join("; ")}. Change them before you post.`}
+                  </div>
+                )}
+                <PostingChecklist steps={pack.checklist} />
                 <label className="field">Your affiliate link<input type="text" value={link} onChange={(event) => saveLink(event.target.value)} placeholder="Paste your link here" /></label>
               </>
             ) : (

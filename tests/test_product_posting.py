@@ -96,3 +96,26 @@ async def test_package_carries_the_ai_label_reminder_and_no_word_warnings(tmp_pa
     assert edited is not None
     assert edited["brief"]["selling_angle"] == "Rẻ nhất"
     assert "warnings" not in edited["brief"]
+
+
+async def test_package_marks_the_ad_and_names_words_tiktok_does_not_allow(tmp_path) -> None:
+    repository = product_repository()
+
+    class _Risky(_FakeBaml):
+        async def WritePostingPackage(self, product_json, brief_json):
+            return SimpleNamespace(captions=["Sọt tốt nhất!"], hashtags=["#sot"])
+
+    service = ProductCatalogService(
+        repository, poster=PostingPackageWriter(_Risky()), flagged_words=("tốt nhất", "Shopee")
+    )
+    await repository.upsert_detail({"product_id": PRODUCT_ID, "title": "Giỏ", "images": []})
+    shots = [{"voiceover": "Mua trên Shopee nha", "on_screen_text": "Gọn"}]
+    await repository.save_brief(PRODUCT_ID, "", {"title": "T", "shots": shots}, "approved")
+    package = await service.create_post_package(PRODUCT_ID)
+    assert package is not None
+    assert package["hashtags"] == ["#quangcao", "#sot"]
+    assert package["flagged"] == [
+        {"where": "shot 1 voiceover", "words": ["Shopee"]},
+        {"where": "caption 1", "words": ["tốt nhất"]},
+    ]
+    assert package["checklist"][0].startswith("Sửa trước khi đăng")

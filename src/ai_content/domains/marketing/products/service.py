@@ -60,6 +60,7 @@ from .clips import (
     stitch,
     video_seconds,
 )
+from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .embedding import ImageEmbedder, cosine, dhash, download_images, hamming
 from .identity import PIN_SIZE_DIR, media_source_fingerprint
 from .image_review import ReferenceImageReviewer
@@ -328,7 +329,9 @@ class ProductCatalogService:
         voice_shortener: VoiceShortener | None = None,
         shot_aligner: ShotAligner | None = None,
         usage: AIUsageTracker | None = None,
+        flagged_words: tuple[str, ...] = (),
     ) -> None:
+        self._flagged_words = flagged_words
         self._usage = usage
         self._voice_shortener = voice_shortener
         self._shot_aligner = shot_aligner
@@ -1632,6 +1635,20 @@ class ProductCatalogService:
         )
         await self._log(product_id, "clip", "started", f"Video job started ({delivery})", index)
 
+    def _flagged_text(self, brief: dict[str, Any], captions: list[str]) -> list[dict[str, Any]]:
+        """Where the script or the captions say a word TikTok does not allow, and which words."""
+        found = []
+        for index, shot in enumerate(brief.get("shots") or []):
+            for field in ("voiceover", "on_screen_text"):
+                words = flagged(str(shot.get(field) or ""), self._flagged_words)
+                if words:
+                    found.append({"where": f"shot {index + 1} {field}", "words": words})
+        for index, caption in enumerate(captions):
+            words = flagged(caption, self._flagged_words)
+            if words:
+                found.append({"where": f"caption {index + 1}", "words": words})
+        return found
+
     async def create_post_package(self, product_id: str) -> dict[str, Any] | None:
         """Write caption options and hashtags for the video and keep them on the brief."""
         record = await self._repository.get_brief(product_id)
@@ -1642,6 +1659,11 @@ class ProductCatalogService:
             raise KeyframeUnavailable("LLM is not configured (AIC_SCREENING_API_KEY)")
         package = await self._poster.write(detail, record["brief"])
         package["ai_label_reminder"] = AI_LABEL_REMINDER
+        package["hashtags"] = with_ad_hashtag(package["hashtags"])
+        package["flagged"] = self._flagged_text(record["brief"], package["captions"])
+        package["checklist"] = posting_checklist(
+            flagged=[word for item in package["flagged"] for word in item["words"]]
+        )
         brief = {**record["brief"], "post_package": package}
         await self._repository.save_brief(product_id, record["user_idea"], brief, record["status"])
         await self._log(
@@ -1916,6 +1938,7 @@ class ProductCatalogService:
                         part, stickers=tuple(images), sticker_at=0.5 if at is None else at
                     )
             await stitch(parts, store.path(relative), voice, music=music)
+        ad_label = await disclose(store.path(relative))
         await store.push(relative)
         cover = f"{where}/cover.jpg"
         await cover_frame(store.path(relative), store.path(cover))
@@ -1928,6 +1951,7 @@ class ProductCatalogService:
                 "captions": captions,
                 "music": music,
                 "stickers": [kind for kinds in shown for kind in kinds],
+                "disclosure": {"ai_mark": True, "ad_label": ad_label},
                 "seconds": round(sum(shot_seconds(p.duration) for p in parts), 1),
                 "clip_attempts": used,
                 "voice": await self._read_json(media_root, f"{where}/voiceover.json"),

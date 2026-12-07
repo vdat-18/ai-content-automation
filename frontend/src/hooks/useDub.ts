@@ -3,7 +3,7 @@ import { deleteJson, getJson, postJson, putFile, putJson } from "../services/htt
 import type { DubOptions, DubRecord, DubUsage } from "../types/dub";
 
 export const DUB_API = "/api/v1/dubs";
-export const DEFAULT_OPTIONS: DubOptions = { captions: true, music: true, original: false };
+export const DEFAULT_OPTIONS: DubOptions = { captions: true, music: true, original: false, ad_label: true };
 
 const busy = (record: DubRecord | undefined) => record?.status === "running";
 

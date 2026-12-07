@@ -8,6 +8,7 @@ import pytest
 
 from ai_content.domains.marketing.products.captions import Cue
 from ai_content.domains.marketing.products.clips import caption_font, video_seconds
+from ai_content.domains.marketing.products.disclosure import flagged, load_flagged_words
 from ai_content.domains.marketing.products.dubbing import (
     DubModel,
     DubUnavailable,
@@ -18,9 +19,7 @@ from ai_content.domains.marketing.products.dubbing import (
     clean_creator,
     credit_text,
     cut_video,
-    flagged,
     has_audio,
-    load_flagged_words,
     make_voice_track,
     mix_video,
     slot_seconds,
@@ -61,7 +60,7 @@ def test_the_credit_names_the_creator_or_else_the_site() -> None:
     assert len(clean_creator("a" * 200)) == 60
 
 
-WORDS = load_flagged_words(Path(__file__).parents[1] / "config" / "dub_flagged_words.json")
+WORDS = load_flagged_words(Path(__file__).parents[1] / "config" / "flagged_words.json")
 
 
 def test_a_line_with_a_word_tiktok_does_not_allow_is_marked() -> None:
@@ -143,6 +142,14 @@ def test_captions_follow_the_voice_and_the_source_stays_on_the_picture() -> None
     assert credit == Cue(0.0, 8.0, credit.text)
     assert credit.text.endswith("Nguồn: (@linh)")  # braces would be read as ASS tags
     assert credit.text.startswith(r"{\an7\pos(40,180)")
+
+
+def test_without_captions_the_source_stays_and_an_ad_gets_its_label() -> None:
+    spoken = [Spoken("áo mát lắm", 2.0, 1.5, (0.0, 0.5, 1.0), False)]
+    cues = caption_cues(spoken, 8.0, "Nguồn: @linh", words=False, ad_label=True)
+    assert len(cues) == 2
+    assert cues[0].text.endswith("Nguồn: @linh")
+    assert cues[1] == Cue(0.0, 8.0, cues[1].text) and cues[1].text.endswith("Quảng cáo")
 
 
 class _Tone:

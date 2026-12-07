@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -38,6 +37,7 @@ from .clips import (
     caption_measure,
     find_bgm,
 )
+from .disclosure import AD_LABEL
 from .speech import (
     MAX_SPEEDUP,
     SpeechClient,
@@ -53,6 +53,7 @@ WORDS_PER_SECOND = 3.5  # everyday spoken Vietnamese at the voice pace of the pi
 _GAP = 0.05  # quiet kept between a spoken piece and the next one
 _CALL_SECONDS = 240
 _CREDIT_TAGS = r"{\an7\pos(40,180)\fs36\b0}"
+_AD_TAGS = r"{\an9\pos(1040,180)\fs36\b0}"  # top right, level with the source line
 ORIGINAL_VOLUME = 0.25  # the original sound, when kept, before it dips under the new voice
 _DUCK = "sidechaincompress=threshold=0.08:ratio=4:attack=50:release=300"
 
@@ -94,16 +95,6 @@ def credit_text(creator: str, source_url: str) -> str:
     """The source line written on the video and in the caption."""
     name = clean_creator(creator) or (urlsplit(source_url).hostname or "")
     return f"Nguồn: {name}"
-
-
-def load_flagged_words(path: Path) -> tuple[str, ...]:
-    """The words a dubbed line should not say, from the versioned list in the config folder."""
-    return tuple(json.loads(path.read_text(encoding="utf-8"))["words"])
-
-
-def flagged(text: str, words: tuple[str, ...]) -> list[str]:
-    """The listed words a line says, matched as whole words and ignoring case."""
-    return [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.IGNORECASE)]
 
 
 def slot_seconds(segments: list[Segment], total: float) -> list[float]:
@@ -296,14 +287,24 @@ async def cut_video(source: Path, output: Path, start: float, end: float) -> Non
     )  # fmt: skip
 
 
-def caption_cues(spoken: list[Spoken], total: float, credit: str) -> list[Cue]:
-    """The words of the voice as captions, and the source line over the whole video."""
+def caption_cues(
+    spoken: list[Spoken],
+    total: float,
+    credit: str,
+    *,
+    words: bool = True,
+    ad_label: bool = False,
+) -> list[Cue]:
+    """The source line over the whole video, with the words of the voice as captions when
+    `words` is set and the ad label over the whole video when `ad_label` is set."""
     measure = caption_measure(caption_font())
     cues: list[Cue] = []
-    for item in spoken:
+    for item in spoken if words else []:
         for cue in spoken_cues(item.text, item.heard, item.starts, measure):
             cues.append(Cue(item.start + cue.start, item.start + cue.end, cue.text))
     cues.append(Cue(0.0, total, f"{_CREDIT_TAGS}{_ass_safe(_printable(credit))}"))
+    if ad_label:
+        cues.append(Cue(0.0, total, f"{_AD_TAGS}{AD_LABEL}"))
     return cues
 
 

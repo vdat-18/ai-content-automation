@@ -7,7 +7,7 @@ export type Shot = {
   on_screen_text: string;
   voiceover: string;
 };
-export type PostPackage = { captions: string[]; hashtags: string[]; product_url: string; ai_label_reminder?: string };
+export type PostPackage = { captions: string[]; hashtags: string[]; product_url: string; ai_label_reminder?: string; flagged?: { where: string; words: string[] }[]; checklist?: string[] };
 export type Brief = {
   title: string;
   script?: string;

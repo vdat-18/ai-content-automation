@@ -12,7 +12,8 @@ from tests.pgstore import dub_repository, runtime_container, usage_repository
 from tests.test_dubbing import _Client, _timer, _Tone, _video
 
 from ai_content.domains.marketing.products import dubs as dubs_module
-from ai_content.domains.marketing.products.dubbing import DubModel, Segment, load_flagged_words
+from ai_content.domains.marketing.products.disclosure import load_flagged_words
+from ai_content.domains.marketing.products.dubbing import DubModel, Segment
 from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.word_timing import Timing
 from ai_content.entrypoints.api import dubs as dubs_api
@@ -24,7 +25,7 @@ needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg
 SOURCE = "https://www.douyin.com/video/7300000000000000000"
 UPLOAD = f"/api/v1/dubs/upload?source_url={SOURCE}&creator=%40linh&title=Ao&rights=confirmed"
 MP4 = {"content-type": "video/mp4"}
-WORDS = load_flagged_words(Path(__file__).parents[1] / "config" / "dub_flagged_words.json")
+WORDS = load_flagged_words(Path(__file__).parents[1] / "config" / "flagged_words.json")
 
 
 async def _transcriber(video: Path, model_dir: Path, total: float):
@@ -176,8 +177,10 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
     assert ready["status"] == "ready"
     assert ready["package"]["credit"] == "Nguồn: @linh"
     assert all(SOURCE in caption for caption in ready["package"]["captions"])
-    assert ready["package"]["hashtags"] == ["#a"]
+    assert ready["package"]["hashtags"] == ["#quangcao", "#a"]
     assert ready["package"]["flagged_pieces"] == [2]
+    assert ready["package"]["disclosure"] == {"ai_mark": True, "ad_label": True}
+    assert "tốt nhất" in ready["package"]["checklist"][0]
     usage = client.get(f"/api/v1/dubs/{dub_id}/usage").json()
     assert usage["calls"] == {"translate": 1, "voice": 2, "post": 1}
     assert (media / "dubs" / dub_id / "dub.mp4").exists()
@@ -186,7 +189,14 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
     assert client.get(f"/api/v1/dubs/{dub_id}/video?download=true").status_code == 200
     assert client.get(f"/api/v1/dubs/{dub_id}/cover").headers["content-type"] == "image/jpeg"
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/dubs/{dub_id}/package").content))
-    assert sorted(archive.namelist()) == ["caption.txt", "cover.jpg", "source.txt", "video.mp4"]
+    assert sorted(archive.namelist()) == [
+        "caption.txt",
+        "checklist.txt",
+        "cover.jpg",
+        "source.txt",
+        "video.mp4",
+    ]
+    assert archive.read("checklist.txt").decode().startswith("[ ] ")
     assert SOURCE in archive.read("source.txt").decode()
 
     assert client.delete(f"/api/v1/dubs/{dub_id}").json() == {"deleted": True}

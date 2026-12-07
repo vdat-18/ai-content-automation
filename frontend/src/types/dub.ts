@@ -17,6 +17,8 @@ export interface DubPackage {
   ai_label_reminder: string;
   too_fast_pieces: number[];
   flagged_pieces?: number[];
+  /** steps to do in the TikTok app before posting */
+  checklist?: string[];
 }
 
 export interface DubRecord {
@@ -37,6 +39,8 @@ export interface DubOptions {
   captions: boolean;
   music: boolean;
   original: boolean;
+  /** draw "Quảng cáo" on the video and add #quangcao */
+  ad_label: boolean;
 }
 
 export interface DubUsage {
