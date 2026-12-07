@@ -245,6 +245,7 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
     assert client.get("/api/v1/dubs/nope/subtitles.srt").status_code == 404
     assert archive.read("checklist.txt").decode().startswith("[ ] ")
     assert "[ ] Kiểm tra trùng lặp: khác biệt" in archive.read("checklist.txt").decode()
+    assert "[ ] Kiểm tra trước khi đăng:" in archive.read("checklist.txt").decode()
     checked = client.get(f"/api/v1/dubs/{dub_id}/originality").json()
     assert (checked["level"], checked["compared"]) == ("different", 0)
     assert SOURCE in archive.read("source.txt").decode()

@@ -2,6 +2,7 @@ import { Download, Languages, Mic, Play, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { OriginalityNote } from "../components/OriginalityNote";
+import { PreflightCard } from "../components/PreflightCard";
 import { Empty, ErrorNote, PageHead, PostingChecklist, Skeleton, Spinner } from "../components/ui";
 import { DEFAULT_OPTIONS, DUB_API, useDub, useDubActions, useDubAllWaiting, useDubBatch, useDubs, useDubUsage, type DubUpload } from "../hooks/useDub";
 import type { DubOptions, DubRecord, DubStatus } from "../types/dub";
@@ -307,6 +308,7 @@ function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
             <a className="btn" href={`${DUB_API}/${dubId}/transcript.txt`}>Download transcript</a>
           </div>
           <OriginalityNote url={`${DUB_API}/${dubId}/originality`} version={String(record.own_seconds)} />
+          <PreflightCard url={`${DUB_API}/${dubId}/preflight`} originalityUrl={`${DUB_API}/${dubId}/originality`} version={String(record.own_seconds)} />
         </>
       ) : (
         <div className="notice notice-warn">Add your own part above to download the video.</div>

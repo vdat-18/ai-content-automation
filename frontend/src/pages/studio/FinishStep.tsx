@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { OriginalityNote } from "../../components/OriginalityNote";
+import { PreflightCard } from "../../components/PreflightCard";
 import { ErrorNote, PostingChecklist } from "../../components/ui";
 import { API, useVideoInfo } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
@@ -89,6 +90,7 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
               <a className="btn btn-lg" href={`${API}/${productId}/cover?download=true`}>Download cover picture</a>
             </div>
             <OriginalityNote url={`${API}/${productId}/originality`} />
+            <PreflightCard url={`${API}/${productId}/preflight`} originalityUrl={`${API}/${productId}/originality`} productId={productId} />
             {track && (
               <>
                 <p className="muted small">Posting from a business account? Download the version without music and pick a sound from TikTok's Commercial Music Library in the app.</p>

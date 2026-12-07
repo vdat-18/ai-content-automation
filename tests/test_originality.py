@@ -307,6 +307,7 @@ def test_the_photo_post_zip_ends_its_checklist_with_the_originality_verdict(
     with zipfile.ZipFile(io.BytesIO(content.content)) as archive:
         checklist = archive.read("checklist.txt").decode()
     assert "[ ] Kiểm tra trùng lặp:" in checklist
+    assert "[ ] Kiểm tra trước khi đăng:" in checklist
 
 
 @needs_ffmpeg

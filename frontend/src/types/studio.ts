@@ -92,3 +92,17 @@ export type Originality = {
   hook_note: string;
   compared: number;
 };
+// The "Ready to post?" checks of one output; fix_step is the studio step that fixes a check
+export type PreflightCheck = {
+  id: string;
+  label: string;
+  status: "pass" | "warn" | "fail";
+  reason: string;
+  fix_step: "idea" | "images" | null;
+  fix_where: string;
+};
+export type Preflight = {
+  verdict: "Ready" | "Ready with warnings" | "Fix first";
+  counts: { pass: number; warn: number; fail: number };
+  checks: PreflightCheck[];
+};
