@@ -51,9 +51,11 @@ class PostgresCaptureRepository:
             return [dict(row._mapping) for row in await connection.execute(statement)]
 
     async def posts(self) -> list[dict[str, Any]]:
-        """The ledger posts' ids and addresses, to find the post of a video."""
+        """The ledger posts' ids, sources and addresses, to find the post of a video."""
         statement = select(
             published_posts.c.post_id,
+            published_posts.c.source_kind,
+            published_posts.c.source_id,
             published_posts.c.post_url,
             published_posts.c.platform_post_id,
         )

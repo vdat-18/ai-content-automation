@@ -10,6 +10,7 @@ from tests.pgstore import capture_repository, product_repository, result_reposit
 from ai_content.domains.marketing.products.comments import (
     CommentService,
     analyse,
+    comment_ideas,
     is_doubt,
     is_question,
     topics_of,
@@ -23,6 +24,7 @@ from ai_content.domains.marketing.products.keywords import (
 from ai_content.entrypoints.api.comments import router as comments_router
 from ai_content.entrypoints.api.dependencies import get_comment_service, get_keyword_service
 from ai_content.entrypoints.api.keywords import router as keywords_router
+from ai_content.entrypoints.api.products import router as products_router
 
 NOW = datetime(2026, 12, 7, 12, tzinfo=UTC)
 VIDEO = "https://www.tiktok.com/@me/video/7445566778899001122"
@@ -330,3 +332,45 @@ def test_a_post_without_comments_and_an_unknown_post(comments: TestClient) -> No
     assert comments.get("/api/v1/comments/posts/nope").status_code == 404
     empty = {"video_url": VIDEO, "comments": [{"text": "  "}]}
     assert comments.post("/api/v1/comments/capture", json=empty).status_code == 422
+
+
+# Comment answers as video ideas
+
+
+def test_ideas_group_the_same_question_and_rank_by_likes_and_askers() -> None:
+    ideas = comment_ideas(
+        [
+            _comment(1, "Giá bao nhiêu?", 3),
+            _comment(2, "gia bao nhieu vậy shop", 4),
+            _comment(3, "Bao nhiêu giá", 0),
+            _comment(4, "Da dầu dùng được không?", 20),
+            _comment(5, "Ship tỉnh được không", 1, replied=True),
+            _comment(6, "Đẹp quá", 99),
+        ]
+    )
+    assert [(i["question"], i["likes"], i["count"]) for i in ideas] == [
+        ("Da dầu dùng được không?", 20, 1),
+        ("gia bao nhieu vậy shop", 7, 3),
+    ]
+    assert ideas[0]["seed"] == (
+        "Reply to this viewer question as the hook: Da dầu dùng được không?"
+    )
+    assert len(comment_ideas([_comment(n, f"Câu {n} bao nhiêu?") for n in range(9)], limit=2)) == 2
+
+
+def test_ideas_treat_decomposed_and_composed_accents_alike() -> None:
+    decomposed = "Giá bao nhiêu?".replace("á", "á")
+    ideas = comment_ideas([_comment(1, "Giá bao nhiêu?"), _comment(2, decomposed)])
+    assert [(i["count"], i["question"]) for i in ideas] == [(2, "Giá bao nhiêu?")]
+
+
+def test_product_ideas_endpoint_reads_the_comments_of_its_own_posts(comments: TestClient) -> None:
+    _add_post()
+    comments.post("/api/v1/comments/capture", json=CAPTURE)
+    app = comments.app
+    app.include_router(products_router)
+    found = comments.get("/api/v1/products/P1/comment-ideas").json()
+    assert [(i["question"], i["likes"], i["count"]) for i in found] == [
+        ("Giá bao nhiêu shop?", 1200, 1)
+    ]
+    assert comments.get("/api/v1/products/OTHER/comment-ideas").json() == []

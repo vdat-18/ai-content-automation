@@ -27,6 +27,7 @@ from ai_content.domains.marketing.products.briefing import (
     VideoFormat,
 )
 from ai_content.domains.marketing.products.clips import StitchUnavailable
+from ai_content.domains.marketing.products.comments import CommentService
 from ai_content.domains.marketing.products.knowledge import propose_feedback
 from ai_content.domains.marketing.products.originality import (
     OriginalityGuard,
@@ -56,6 +57,7 @@ from ai_content.domains.marketing.products.silent import SILENT_VARIANT
 from ai_content.platform.notifications import Notification
 
 from .dependencies import (
+    get_comment_service,
     get_creative_knowledge_service,
     get_originality_guard,
     get_product_catalog_service,
@@ -746,6 +748,14 @@ async def export_products(
         media_type="application/json",
         headers={"Content-Disposition": 'attachment; filename="products.json"'},
     )
+
+
+@router.get("/{product_id}/comment-ideas")
+async def comment_ideas(
+    product_id: str, service: CommentService = Depends(get_comment_service)
+) -> list[dict[str, Any]]:
+    """Unanswered viewer questions under the product's own videos, as ideas for reply videos."""
+    return await service.ideas_for_product(product_id)
 
 
 @router.get("/{product_id}")
