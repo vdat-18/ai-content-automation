@@ -24,6 +24,8 @@ VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
 MAX_SOURCE_BYTES = 150 * 1024 * 1024
 # A step runs here, not in the browser, so closing the page does not stop it
 _tasks: set[asyncio.Task[None]] = set()
+# One video is worked on at a time; the others wait their turn (bounded use of the paid models)
+_lane = asyncio.Semaphore(1)
 
 
 def _media_root() -> Path:
@@ -37,9 +39,12 @@ async def upload_source(
     creator: str = Query(default="", max_length=200),
     title: str = Query(default="", max_length=400),
     rights: str = Query(default=""),
+    start: float = Query(default=0.0, ge=0),
+    end: float | None = Query(default=None, gt=0),
     service: DubService = Depends(get_dub_service),
 ) -> dict[str, Any]:
-    """Keep a video and where it came from; the sender confirms they may reuse it."""
+    """Keep a video (or the part from `start` to `end` seconds) and where it came from; the
+    sender confirms they may reuse it."""
     if rights != "confirmed":
         raise HTTPException(
             status_code=422, detail="Confirm that you have the right to reuse this video"
@@ -53,7 +58,9 @@ async def upload_source(
     if len(content) > MAX_SOURCE_BYTES:
         raise HTTPException(status_code=413, detail="The video is larger than 150 MB")
     try:
-        return await service.create(_media_root(), content, source_url, creator, title)
+        return await service.create(
+            _media_root(), content, source_url, creator, title, start=start, end=end
+        )
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
     except DubUnavailable as error:
@@ -106,7 +113,10 @@ async def _background(
     step: Callable[[DubService], Awaitable[Any]],
 ) -> None:
     try:
-        async with open_scope() as service:
+        if _lane.locked():
+            async with open_scope() as service:
+                await service.mark(dub_id, "running", "Waiting for the video before it")
+        async with _lane, open_scope() as service:
             await step(service)
         return
     except (DubUnavailable, StitchUnavailable) as error:
@@ -135,17 +145,39 @@ async def _start(
     return await _existing(service, dub_id)
 
 
-@router.post("/{dub_id}/translate")
-async def translate(
-    dub_id: str, request: Request, service: DubService = Depends(get_dub_service)
-) -> dict[str, Any]:
-    """Listen to the video and write the Vietnamese lines, in the background."""
-    return await _start(request, service, dub_id, lambda s: s.translate(dub_id, _media_root()))
-
-
 class DubRequest(BaseModel):
     captions: bool = True
     music: bool = True
+    original: bool = False
+
+
+class TranslateRequest(DubRequest):
+    then_dub: bool = False  # go on to the dubbed video without stopping for the lines
+
+
+@router.post("/{dub_id}/translate")
+async def translate(
+    dub_id: str,
+    request: Request,
+    body: TranslateRequest | None = None,
+    service: DubService = Depends(get_dub_service),
+) -> dict[str, Any]:
+    """Listen to the video and write the Vietnamese lines, in the background; with `then_dub`
+    the dubbed video is made right after."""
+    options = body or TranslateRequest()
+
+    async def step(s: DubService) -> None:
+        await s.translate(dub_id, _media_root())
+        if options.then_dub:
+            await s.dub(
+                dub_id,
+                _media_root(),
+                captions=options.captions,
+                music=options.music,
+                original=options.original,
+            )
+
+    return await _start(request, service, dub_id, step)
 
 
 @router.post("/{dub_id}/dub")
@@ -163,8 +195,19 @@ async def dub_video(
         request,
         service,
         dub_id,
-        lambda s: s.dub(dub_id, _media_root(), captions=body.captions, music=body.music),
+        lambda s: s.dub(
+            dub_id, _media_root(), captions=body.captions, music=body.music, original=body.original
+        ),
     )
+
+
+@router.get("/{dub_id}/usage")
+async def usage(dub_id: str, service: DubService = Depends(get_dub_service)) -> dict[str, Any]:
+    """The paid calls made for this video, by kind."""
+    report = await service.usage(dub_id)
+    if report is None:
+        raise HTTPException(status_code=404, detail="No such dub")
+    return report
 
 
 async def _file(service: DubService, dub_id: str, name: str, kind: str, **options: Any):

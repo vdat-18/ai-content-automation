@@ -1,9 +1,9 @@
-import { Download, Languages, Mic, Trash2, Upload } from "lucide-react";
+import { Download, Languages, Mic, Play, Trash2, Upload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton, Spinner } from "../components/ui";
-import { DUB_API, useDub, useDubActions, useDubs } from "../hooks/useDub";
-import type { DubRecord, DubStatus } from "../types/dub";
+import { DEFAULT_OPTIONS, DUB_API, useDub, useDubActions, useDubAllWaiting, useDubBatch, useDubs, useDubUsage, type DubUpload } from "../hooks/useDub";
+import type { DubOptions, DubRecord, DubStatus } from "../types/dub";
 
 const STATUS: Record<DubStatus, [string, string]> = {
   uploaded: ["Uploaded", "pill-quiet"],
@@ -13,15 +13,28 @@ const STATUS: Record<DubStatus, [string, string]> = {
   failed: ["Stopped", "pill-warn"],
 };
 
+const CALL_NAMES: Record<string, string> = { translate: "translation", shorten: "shortened lines", voice: "voice readings", post: "caption" };
+
 export function DubPage() {
   const { dubId } = useParams();
   const dubs = useDubs();
+  const all = useDubAllWaiting();
+  const waiting = (dubs.data ?? []).filter((record) => record.status === "uploaded" || record.status === "translated");
   return (
     <div className="page">
-      <PageHead title="Dub a video" text="Take a video you may reuse, say it again in Vietnamese and post it with the source credited." />
+      <PageHead
+        title="Dub a video"
+        text="Take videos you may reuse, say them again in Vietnamese and post them with the source credited."
+        actions={waiting.length > 0 && (
+          <button className="btn" disabled={all.isPending} onClick={() => all.mutate(waiting)}>
+            <Play size={18} aria-hidden="true" />{`Dub all waiting (${waiting.length})`}
+          </button>
+        )}
+      />
+      <ErrorNote error={all.error} />
       <UploadCard />
       {dubs.isLoading ? <Skeleton /> : (dubs.data ?? []).length === 0 ? (
-        <Empty icon={<Mic size={32} aria-hidden="true" />} title="No dubbed video yet" text="Upload a video above, or send one from the browser extension on Douyin." />
+        <Empty icon={<Mic size={32} aria-hidden="true" />} title="No dubbed video yet" text="Upload videos above, or send one from the browser extension on Douyin." />
       ) : (
         <div className="stack">
           {(dubs.data ?? []).map((record) => <DubCard key={record.dub_id} record={record} open={record.dub_id === dubId} />)}
@@ -31,52 +44,90 @@ export function DubPage() {
   );
 }
 
+const emptyRow = (file: File): DubUpload => ({ file, sourceUrl: "", creator: "", title: file.name.replace(/\.[^.]+$/, ""), start: "", end: "" });
+
+function OptionBoxes({ options, onChange, disabled }: { options: DubOptions; onChange: (options: DubOptions) => void; disabled?: boolean }) {
+  const box = (key: keyof DubOptions, label: string) => (
+    <label className="row">
+      <input type="checkbox" checked={options[key]} disabled={disabled} onChange={(event) => onChange({ ...options, [key]: event.target.checked })} />
+      {label}
+    </label>
+  );
+  return (
+    <div className="row">
+      {box("captions", "Burn in captions")}
+      {box("music", "Add background music")}
+      {box("original", "Keep the original sound quietly")}
+    </div>
+  );
+}
+
 function UploadCard() {
   const navigate = useNavigate();
-  const { upload } = useDubActions(undefined);
-  const [file, setFile] = useState<File | null>(null);
-  const [sourceUrl, setSourceUrl] = useState("");
-  const [creator, setCreator] = useState("");
-  const [title, setTitle] = useState("");
+  const batch = useDubBatch();
+  const [rows, setRows] = useState<DubUpload[]>([]);
   const [rights, setRights] = useState(false);
-  const ready = Boolean(file && sourceUrl.trim() && rights);
+  const [auto, setAuto] = useState(false);
+  const [options, setOptions] = useState<DubOptions>(DEFAULT_OPTIONS);
+  const ready = rows.length > 0 && rows.every((row) => row.sourceUrl.trim()) && rights;
+  const change = (index: number, patch: Partial<DubUpload>) => setRows(rows.map((row, at) => (at === index ? { ...row, ...patch } : row)));
+  const send = () =>
+    batch.mutate(
+      { uploads: rows.map((row) => ({ ...row, sourceUrl: row.sourceUrl.trim() })), auto, options },
+      {
+        onSuccess: (made) => {
+          setRows([]);
+          if (made.length === 1) navigate(`/dub/${made[0].dub_id}`);
+        },
+      },
+    );
   return (
     <section className="card pad stack" aria-labelledby="dub-upload">
       <div>
-        <h2 id="dub-upload">1. Add the original video</h2>
-        <p className="muted small">The video must be 1 to 180 seconds long. Its source is written on the dubbed video and in the caption.</p>
+        <h2 id="dub-upload">1. Add the original videos</h2>
+        <p className="muted small">One or several videos. Each is dubbed from 1 to 180 seconds: for a longer video, give the part to keep. The source is written on the dubbed video and in the caption.</p>
       </div>
       <label className="field">
-        Video file
-        <input type="file" accept="video/mp4,video/quicktime,video/webm" onChange={(event) => setFile(event.target.files?.[0] ?? null)} />
+        Video files
+        <input type="file" multiple accept="video/mp4,video/quicktime,video/webm" onChange={(event) => setRows(Array.from(event.target.files ?? []).map(emptyRow))} />
       </label>
-      <label className="field">
-        Address of the original video
-        <input className="input" type="url" placeholder="https://www.douyin.com/video/…" value={sourceUrl} onChange={(event) => setSourceUrl(event.target.value)} />
+      {rows.map((row, index) => (
+        <fieldset className="card pad stack" key={`${row.file.name}-${index}`}>
+          <legend className="small"><strong>{row.file.name}</strong></legend>
+          <label className="field">
+            Address of the original video
+            <input className="input" type="url" placeholder="https://www.douyin.com/video/…" value={row.sourceUrl} onChange={(event) => change(index, { sourceUrl: event.target.value })} />
+          </label>
+          <div className="row">
+            <label className="field">
+              Creator (shown as the source)
+              <input className="input" type="text" maxLength={60} placeholder="@name" value={row.creator} onChange={(event) => change(index, { creator: event.target.value })} />
+            </label>
+            <label className="field">
+              Keep from (seconds)
+              <input className="input" type="number" min={0} step="0.1" placeholder="start" value={row.start} onChange={(event) => change(index, { start: event.target.value })} />
+            </label>
+            <label className="field">
+              Keep until (seconds)
+              <input className="input" type="number" min={0} step="0.1" placeholder="end" value={row.end} onChange={(event) => change(index, { end: event.target.value })} />
+            </label>
+          </div>
+        </fieldset>
+      ))}
+      <label className="row">
+        <input type="checkbox" checked={auto} onChange={(event) => setAuto(event.target.checked)} />
+        Translate and dub them by themselves (you can still change the lines and dub again)
       </label>
-      <div className="row">
-        <label className="field">
-          Creator (shown as the source)
-          <input className="input" type="text" maxLength={60} placeholder="@name" value={creator} onChange={(event) => setCreator(event.target.value)} />
-        </label>
-        <label className="field">
-          Title (only for you)
-          <input className="input" type="text" maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
-        </label>
-      </div>
+      {auto && <OptionBoxes options={options} onChange={setOptions} />}
       <label className="row">
         <input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} />
-        I have the right to reuse this video.
+        I have the right to reuse these videos.
       </label>
       <div className="notice notice-warn">Crediting the source is not a licence. Reuse only videos you own, that are licensed for reuse, or whose creator agreed.</div>
-      <button
-        className="btn btn-primary btn-lg"
-        disabled={!ready || upload.isPending}
-        onClick={() => file && upload.mutate({ file, sourceUrl: sourceUrl.trim(), creator, title }, { onSuccess: (record) => navigate(`/dub/${record.dub_id}`) })}
-      >
-        {upload.isPending ? <><Spinner />Uploading…</> : <><Upload size={18} aria-hidden="true" />Add video</>}
+      <button className="btn btn-primary btn-lg" disabled={!ready || batch.isPending} onClick={send}>
+        {batch.isPending ? <><Spinner />Uploading…</> : <><Upload size={18} aria-hidden="true" />{rows.length > 1 ? `Add ${rows.length} videos` : "Add video"}</>}
       </button>
-      <ErrorNote error={upload.error} />
+      <ErrorNote error={batch.error} />
     </section>
   );
 }
@@ -90,7 +141,7 @@ function DubCard({ record, open }: { record: DubRecord; open: boolean }) {
       <button className="row link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         <strong>{record.title || record.creator || record.source_url}</strong>
         <span className={`pill ${tone}`}>{label}</span>
-        <span className="muted small">{record.seconds ? `${record.seconds} s` : ""}</span>
+        <span className="muted small">{record.status === "running" ? record.message : record.seconds ? `${record.seconds} s` : ""}</span>
       </button>
       {expanded && <DubDetail dubId={record.dub_id} />}
     </article>
@@ -101,14 +152,13 @@ function DubDetail({ dubId }: { dubId: string }) {
   const query = useDub(dubId);
   const { translate, editLines, dub, remove } = useDubActions(dubId);
   const [edits, setEdits] = useState<Record<number, string>>({});
-  const [captions, setCaptions] = useState(true);
-  const [music, setMusic] = useState(true);
+  const [options, setOptions] = useState<DubOptions>(DEFAULT_OPTIONS);
   const record = query.data;
   if (!record) return <Skeleton />;
   const running = record.status === "running";
   const pieces = record.segments ?? [];
   const changed = Object.entries(edits).map(([index, text]) => ({ index: Number(index), text }));
-  const dubIt = () => dub.mutate({ captions, music });
+  const dubIt = () => dub.mutate(options);
   return (
     <div className="stack">
       <p className="muted small">
@@ -140,15 +190,16 @@ function DubDetail({ dubId }: { dubId: string }) {
                 rows={2}
                 value={edits[index] ?? piece.vi}
                 disabled={running}
+                aria-invalid={Boolean(piece.flags?.length)}
                 onChange={(event) => setEdits({ ...edits, [index]: event.target.value })}
               />
+              {piece.flags && piece.flags.length > 0 && (
+                <span className="notice notice-warn small">{`TikTok does not allow: ${piece.flags.join(", ")}. Rewrite this line.`}</span>
+              )}
             </label>
           ))}
           <ErrorNote error={editLines.error} />
-          <div className="row">
-            <label className="row"><input type="checkbox" checked={captions} onChange={(event) => setCaptions(event.target.checked)} />Burn in captions</label>
-            <label className="row"><input type="checkbox" checked={music} onChange={(event) => setMusic(event.target.checked)} />Add background music</label>
-          </div>
+          <OptionBoxes options={options} onChange={setOptions} disabled={running} />
           <button
             className="btn btn-primary btn-lg"
             disabled={running || dub.isPending || editLines.isPending}
@@ -161,6 +212,7 @@ function DubDetail({ dubId }: { dubId: string }) {
       )}
 
       {record.package && record.status === "ready" && <PostPackage dubId={dubId} record={record} />}
+      <Usage dubId={dubId} status={record.status} />
 
       <button
         className="btn btn-sm"
@@ -174,13 +226,30 @@ function DubDetail({ dubId }: { dubId: string }) {
   );
 }
 
+function Usage({ dubId, status }: { dubId: string; status: string }) {
+  const usage = useDubUsage(dubId, status);
+  const calls = Object.entries(usage.data?.calls ?? {});
+  if (!calls.length) return null;
+  const costs = usage.data?.costs ?? [];
+  return (
+    <p className="muted small">
+      {`Paid calls so far: ${calls.map(([kind, count]) => `${count} ${CALL_NAMES[kind] ?? kind}`).join(", ")}`}
+      {costs.length > 0 && ` · ${costs.map((cost) => `${cost.amount} ${cost.currency}`).join(", ")}`}
+    </p>
+  );
+}
+
 function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
   const post = record.package;
   if (!post) return null;
+  const flaggedPieces = post.flagged_pieces ?? [];
   return (
     <div className="stack">
       <h3>4. Post it</h3>
       <div className="notice notice-warn">{post.ai_label_reminder}</div>
+      {flaggedPieces.length > 0 && (
+        <div className="notice notice-error" role="alert">{`Lines ${flaggedPieces.join(", ")} say words TikTok does not allow. Rewrite them above and make the video again before you post.`}</div>
+      )}
       {post.too_fast_pieces.length > 0 && (
         <div className="notice">{`Lines ${post.too_fast_pieces.join(", ")} are read very fast. Shorten them above and make the video again.`}</div>
       )}

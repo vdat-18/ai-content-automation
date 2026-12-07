@@ -1,6 +1,7 @@
 import json
 import shutil
 import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -12,9 +13,14 @@ from ai_content.domains.marketing.products.dubbing import (
     DubUnavailable,
     Segment,
     Spoken,
+    _audio_graph,
     caption_cues,
     clean_creator,
     credit_text,
+    cut_video,
+    flagged,
+    has_audio,
+    load_flagged_words,
     make_voice_track,
     mix_video,
     slot_seconds,
@@ -53,6 +59,26 @@ def test_the_credit_names_the_creator_or_else_the_site() -> None:
     assert credit_text("  @linh\x00 shop ", "https://v.douyin.com/abc") == "Nguồn: @linh shop"
     assert credit_text("", "https://www.douyin.com/video/1") == "Nguồn: www.douyin.com"
     assert len(clean_creator("a" * 200)) == 60
+
+
+WORDS = load_flagged_words(Path(__file__).parents[1] / "config" / "dub_flagged_words.json")
+
+
+def test_a_line_with_a_word_tiktok_does_not_allow_is_marked() -> None:
+    assert flagged("Kem này TỐT NHẤT, mua trên Shopee nhé", WORDS) == ["tốt nhất", "Shopee"]
+    assert flagged("Hiệu quả thấy rõ 100%", WORDS) == ["100%"]
+    assert flagged("Mình thuốc nhuộm... không", ("thuốc",)) == ["thuốc"]
+    assert flagged("Thuốcxịt", ("thuốc",)) == []  # only whole words
+    assert flagged("Kem mỏng nhẹ, thoa là thấm", WORDS) == []
+
+
+def test_the_new_voice_lies_over_every_sound_kept_under_it() -> None:
+    alone = _audio_graph([])
+    assert alone.startswith("[1:a]") and alone.endswith("[aout]") and "amix" not in alone
+    graph = _audio_graph(["[2:a]volume=0.7", "[0:a]volume=0.25"])
+    assert "asplit=3[voice][sc0][sc1]" in graph
+    assert "[0:a]volume=0.25[bed1];[bed1][sc1]sidechaincompress" in graph
+    assert "amix=inputs=3" in graph and graph.endswith("[aout]")
 
 
 class _Answer:
@@ -200,8 +226,10 @@ def _streams(path) -> set[str]:
 
 
 @needs_ffmpeg
-@pytest.mark.parametrize("music", [False, True])
-async def test_the_dubbed_video_keeps_the_picture_and_has_one_new_voice(tmp_path, music) -> None:
+@pytest.mark.parametrize(("music", "original"), [(False, False), (True, False), (True, True)])
+async def test_the_dubbed_video_keeps_the_picture_and_has_one_new_voice(
+    tmp_path, music, original
+) -> None:
     source, voice, output = tmp_path / "s.mp4", tmp_path / "voice.wav", tmp_path / "out" / "d.mp4"
     _video(source)
     segments = [Segment(0.5, 1.8, "a")]
@@ -216,7 +244,26 @@ async def test_the_dubbed_video_keeps_the_picture_and_has_one_new_voice(tmp_path
         _timer,  # type: ignore[arg-type]
     )
     cues = caption_cues(spoken, 6.0, "Nguồn: @linh") if caption_font() else None
-    await mix_video(source, voice, output, total=6.0, cues=cues, music=music)
+    await mix_video(source, voice, output, total=6.0, cues=cues, music=music, original=original)
     assert await video_seconds(output) == pytest.approx(6.0, abs=0.3)
     assert _streams(output) == {"video", "audio"}
     assert not list(output.parent.glob("dub_captions.ass"))
+
+
+@needs_ffmpeg
+async def test_a_part_of_a_video_is_cut_on_the_exact_seconds(tmp_path) -> None:
+    source, part = tmp_path / "s.mp4", tmp_path / "part.mp4"
+    _video(source)
+    await cut_video(source, part, 1.0, 3.5)
+    assert await video_seconds(part) == pytest.approx(2.5, abs=0.1)
+    assert await has_audio(part)
+
+
+@needs_ffmpeg
+async def test_a_video_without_sound_is_known(tmp_path) -> None:
+    silent = tmp_path / "silent.mp4"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=160x160:d=1", str(silent)],
+        check=True,
+    )
+    assert not await has_audio(silent)

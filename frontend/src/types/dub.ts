@@ -6,6 +6,8 @@ export interface DubPiece {
   slot: number;
   text: string;
   vi: string;
+  /** words TikTok does not allow that the Vietnamese line says */
+  flags?: string[];
 }
 
 export interface DubPackage {
@@ -14,6 +16,7 @@ export interface DubPackage {
   credit: string;
   ai_label_reminder: string;
   too_fast_pieces: number[];
+  flagged_pieces?: number[];
 }
 
 export interface DubRecord {
@@ -28,4 +31,15 @@ export interface DubRecord {
   segments: DubPiece[] | null;
   package: DubPackage | null;
   created_at: string;
+}
+
+export interface DubOptions {
+  captions: boolean;
+  music: boolean;
+  original: boolean;
+}
+
+export interface DubUsage {
+  calls: Record<string, number>;
+  costs: { currency: string; amount: string }[];
 }

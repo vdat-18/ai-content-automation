@@ -1,14 +1,16 @@
 """Dub a video made by someone else into Vietnamese: listen, translate, read it aloud, mix it back.
 
-The picture is kept as it is. The original voice and music are dropped (they cannot be pulled
-apart), the Vietnamese voice lies over the same moments, captions follow the new words, and the
-source is written on the picture, so a viewer can always see whose video it is.
+The picture is kept as it is. The original sound is dropped, or kept quietly under the new voice
+(the voice and music in it cannot be pulled apart), the Vietnamese voice lies over the same
+moments, captions follow the new words, and the source is written on the picture, so a viewer can
+always see whose video it is.
 """
 
 from __future__ import annotations
 
 import asyncio
 import json
+import re
 import shutil
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -26,8 +28,9 @@ from ai_content.domains.marketing.products.adapters.baml_registry import build_c
 from .captions import Cue, ass_document, spoken_cues
 from .clips import (
     _LOUDNORM,
+    _MUSIC_FADE,
+    _MUSIC_VOLUME,
     StitchUnavailable,
-    _ducked_mix,
     _font_family,
     _run,
     _spoken_filter,
@@ -50,6 +53,8 @@ WORDS_PER_SECOND = 3.5  # everyday spoken Vietnamese at the voice pace of the pi
 _GAP = 0.05  # quiet kept between a spoken piece and the next one
 _CALL_SECONDS = 240
 _CREDIT_TAGS = r"{\an7\pos(40,180)\fs36\b0}"
+ORIGINAL_VOLUME = 0.25  # the original sound, when kept, before it dips under the new voice
+_DUCK = "sidechaincompress=threshold=0.08:ratio=4:attack=50:release=300"
 
 WordTimer = Callable[[Path, str], Awaitable[Timing]]
 
@@ -89,6 +94,16 @@ def credit_text(creator: str, source_url: str) -> str:
     """The source line written on the video and in the caption."""
     name = clean_creator(creator) or (urlsplit(source_url).hostname or "")
     return f"Nguồn: {name}"
+
+
+def load_flagged_words(path: Path) -> tuple[str, ...]:
+    """The words a dubbed line should not say, from the versioned list in the config folder."""
+    return tuple(json.loads(path.read_text(encoding="utf-8"))["words"])
+
+
+def flagged(text: str, words: tuple[str, ...]) -> list[str]:
+    """The listed words a line says, matched as whole words and ignoring case."""
+    return [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.IGNORECASE)]
 
 
 def slot_seconds(segments: list[Segment], total: float) -> list[float]:
@@ -237,7 +252,9 @@ async def make_voice_track(
             try:
                 timing = await timer(part, text)
             except Exception as error:  # noqa: BLE001 - the model may be missing or fail to load
-                raise DubUnavailable(f"The words of piece {number + 1} could not be timed: {error}") from error
+                raise DubUnavailable(
+                    f"The words of piece {number + 1} could not be timed: {error}"
+                ) from error
             spoken.append(
                 Spoken(
                     text=text,
@@ -269,6 +286,16 @@ def _ass_safe(text: str) -> str:
     return text.replace("\\", "").replace("{", "(").replace("}", ")")
 
 
+async def cut_video(source: Path, output: Path, start: float, end: float) -> None:
+    """Keep only the part of the video between `start` and `end` seconds, cut on the exact frame."""
+    await _run(
+        "ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(source),
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-movflags", "+faststart", str(output),
+        cwd=output.parent,
+    )  # fmt: skip
+
+
 def caption_cues(spoken: list[Spoken], total: float, credit: str) -> list[Cue]:
     """The words of the voice as captions, and the source line over the whole video."""
     measure = caption_measure(caption_font())
@@ -280,6 +307,36 @@ def caption_cues(spoken: list[Spoken], total: float, credit: str) -> list[Cue]:
     return cues
 
 
+async def has_audio(video: Path) -> bool:
+    """Whether the file has a sound track."""
+    process = await asyncio.create_subprocess_exec(
+        "ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
+        "-of", "csv=p=0", str(video),
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+    )  # fmt: skip
+    stdout, _ = await process.communicate()
+    return bool(stdout.strip())
+
+
+def _audio_graph(beds: list[str]) -> str:
+    """The voice (input 1) over every bed, each dipping while the voice speaks; labelled [aout].
+
+    A bed is a sound and its filters, such as "[0:a]volume=0.25".
+    """
+    if not beds:
+        return f"[1:a]{_LOUDNORM}[aout]"
+    taps = "".join(f"[sc{n}]" for n in range(len(beds)))
+    parts = [f"[1:a]{_LOUDNORM},asplit={len(beds) + 1}[voice]{taps}"]
+    for n, bed in enumerate(beds):
+        parts.append(f"{bed}[bed{n}];[bed{n}][sc{n}]{_DUCK}[ducked{n}]")
+    mixed = "".join(f"[ducked{n}]" for n in range(len(beds)))
+    parts.append(
+        f"[voice]{mixed}amix=inputs={len(beds) + 1}:duration=first:dropout_transition=2[pre]"
+    )
+    parts.append(f"[pre]{_LOUDNORM}[aout]")
+    return ";".join(parts)
+
+
 async def mix_video(
     video: Path,
     voice: Path,
@@ -288,8 +345,10 @@ async def mix_video(
     total: float,
     cues: list[Cue] | None,
     music: bool,
+    original: bool = False,
 ) -> None:
-    """Put the voice (and music under it) on the picture; burn the captions when `cues` is given."""
+    """Put the voice on the picture, with music and the original sound quietly under it when
+    asked; burn the captions when `cues` is given."""
     folder = output.parent
     folder.mkdir(parents=True, exist_ok=True)
     font = caption_font()
@@ -300,16 +359,18 @@ async def mix_video(
         if cues and font is not None:
             subtitles.write_text(ass_document(cues, _font_family(font)), encoding="utf-8")
             picture = _spoken_filter(font, subtitles.name)
-        bgm = find_bgm() if music else None
         inputs = ["-i", str(video), "-i", str(voice)]
+        beds = []
+        bgm = find_bgm() if music else None
         if bgm is not None:
             inputs += ["-stream_loop", "-1", "-i", str(bgm)]
-            audio = f"{_ducked_mix(1, 2, None, total)};[pre]{_LOUDNORM}[aout]"
-        else:
-            audio = f"[1:a]{_LOUDNORM}[aout]"
+            fade = f",afade=t=out:st={max(total - _MUSIC_FADE, 0):.3f}:d={_MUSIC_FADE}"
+            beds.append(f"[2:a]volume={_MUSIC_VOLUME}{fade}")
+        if original and await has_audio(video):
+            beds.append(f"[0:a]volume={ORIGINAL_VOLUME}")
         await _run(
             "ffmpeg", "-v", "error", "-y", *inputs,
-            "-filter_complex", f"[0:v]{picture}[v];{audio}",
+            "-filter_complex", f"[0:v]{picture}[v];{_audio_graph(beds)}",
             "-map", "[v]", "-map", "[aout]", "-t", f"{total:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-ar", "44100", "-ac", "2", "-movflags", "+faststart",
@@ -320,4 +381,3 @@ async def mix_video(
         for path in scratch:
             path.unlink(missing_ok=True)
     logger.info("Dubbed video written: {} s", round(total, 1))
-

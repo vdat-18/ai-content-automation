@@ -8,6 +8,7 @@ import shutil
 import uuid
 import zipfile
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -17,6 +18,8 @@ from loguru import logger
 
 from ai_content.platform.ai_usage import (
     AIUsageCompletion,
+    AIUsageFilters,
+    AIUsageRepository,
     AIUsageStart,
     AIUsageTracker,
 )
@@ -31,6 +34,8 @@ from .dubbing import (
     caption_cues,
     clean_creator,
     credit_text,
+    cut_video,
+    flagged,
     listen,
     make_voice_track,
     mix_video,
@@ -64,6 +69,8 @@ class DubService:
         remote_media: RemoteMedia | None = None,
         usage: AIUsageTracker | None = None,
         transcriber: Transcriber = transcribe,
+        ledger: AIUsageRepository | None = None,
+        flagged_words: tuple[str, ...] = (),
     ) -> None:
         self._repository = repository
         self._model = model
@@ -72,6 +79,8 @@ class DubService:
         self._remote_media = remote_media
         self._usage = usage
         self._transcriber = transcriber
+        self._ledger = ledger
+        self._flagged_words = flagged_words
 
     def media(self, media_root: Path) -> MediaStore:
         return MediaStore(Path(media_root), self._remote_media)
@@ -83,9 +92,20 @@ class DubService:
         return await self._repository.list()
 
     async def create(
-        self, media_root: Path, content: bytes, source_url: str, creator: str, title: str
+        self,
+        media_root: Path,
+        content: bytes,
+        source_url: str,
+        creator: str,
+        title: str,
+        start: float = 0.0,
+        end: float | None = None,
     ) -> dict[str, Any]:
-        """Keep an uploaded video with the source it came from; the source is required."""
+        """Keep an uploaded video with the source it came from; the source is required.
+
+        With `start` or `end`, only that part of the video is kept, so a part of a long video can
+        be dubbed.
+        """
         parsed = urlsplit(source_url.strip())
         if parsed.scheme not in ("http", "https") or not parsed.hostname:
             raise ValueError("The source must be the web address of the original video")
@@ -94,11 +114,17 @@ class DubService:
         dub_id = uuid.uuid4().hex[:12]
         store = self.media(media_root)
         relative = f"{_folder(dub_id)}/source.mp4"
-        path = await store.write(relative, content)
-        seconds = await video_seconds(path)
-        if not 1 <= seconds <= MAX_SECONDS:
+        try:
+            path = await self._keep_part(store, dub_id, content, start, end)
+            seconds = await video_seconds(path)
+            if not 1 <= seconds <= MAX_SECONDS:
+                raise DubUnavailable(
+                    f"Use a video (or a part) between 1 and {MAX_SECONDS} seconds long"
+                )
+        except (ValueError, DubUnavailable):
             await store.remove_tree(_folder(dub_id))
-            raise DubUnavailable(f"Use a video between 1 and {MAX_SECONDS} seconds long")
+            raise
+        await store.push(relative)
         await self._repository.create(
             dub_id,
             source_url.strip(),
@@ -110,10 +136,35 @@ class DubService:
         assert record is not None
         return record
 
+    async def _keep_part(
+        self, store: MediaStore, dub_id: str, content: bytes, start: float, end: float | None
+    ) -> Path:
+        """Write the upload as source.mp4, cut to the asked part when there is one."""
+        source = store.path(f"{_folder(dub_id)}/source.mp4")
+        source.parent.mkdir(parents=True, exist_ok=True)
+        if not start and end is None:
+            source.write_bytes(content)
+            return source
+        upload = source.with_name("upload")
+        upload.write_bytes(content)
+        try:
+            length = await video_seconds(upload)
+            stop = length if end is None else end
+            if not 0 <= start < stop <= length + 0.05:
+                raise ValueError(
+                    f"The part must start before it ends and lie inside the {length:.0f} s video"
+                )
+            await cut_video(upload, source, start, min(stop, length))
+        finally:
+            upload.unlink(missing_ok=True)
+        return source
+
     async def mark(self, dub_id: str, status: str, message: str = "") -> None:
         await self._repository.update(dub_id, status=status, message=message)
 
-    async def _count(self, dub_id: str, operation: str, backend: str, client: Any, count: int) -> None:
+    async def _count(
+        self, dub_id: str, operation: str, backend: str, client: Any, count: int
+    ) -> None:
         """Write paid calls to the usage ledger; it must never break the step it counts."""
         if self._usage is None:
             return
@@ -151,7 +202,8 @@ class DubService:
         slots = slot_seconds(segments, total)
         await self.mark(dub_id, "running", "Translating into Vietnamese")
         lines = await self._model.translate(segments, slots, language)
-        lines = await self._fit(lines, slots)
+        await self._count(dub_id, "translate", "llm", self._model, 1)
+        lines = await self._fit(dub_id, lines, slots)
         pieces = [
             {
                 "start": round(s.start, 2),
@@ -159,6 +211,7 @@ class DubService:
                 "slot": round(slot, 2),
                 "text": s.text,
                 "vi": line,
+                "flags": flagged(line, self._flagged_words),
             }
             for s, slot, line in zip(segments, slots, lines, strict=True)
         ]
@@ -167,16 +220,19 @@ class DubService:
         )
         return await self._record(dub_id)
 
-    async def _fit(self, lines: list[str], slots: list[float]) -> list[str]:
+    async def _fit(self, dub_id: str, lines: list[str], slots: list[float]) -> list[str]:
         """Shorten a line with more words than its piece of the video can say."""
         if self._shortener is None:
             return lines
-        fitted = []
+        fitted, calls = [], 0
         for line, slot in zip(lines, slots, strict=True):
             limit = word_budget(slot)
             if len(line.split()) > limit:
                 line = await self._shortener.shorten(line, limit) or line
+                calls += 1
             fitted.append(line)
+        if calls:
+            await self._count(dub_id, "shorten", "llm", self._shortener, calls)
         return fitted
 
     async def edit_lines(self, dub_id: str, lines: dict[int, str]) -> dict[str, Any] | None:
@@ -190,14 +246,28 @@ class DubService:
         for index, text in lines.items():
             if not 0 <= index < len(pieces):
                 raise ValueError(f"Piece {index} does not exist")
-            pieces[index] = {**pieces[index], "vi": " ".join(text.split())}
+            line = " ".join(text.split())
+            pieces[index] = {
+                **pieces[index],
+                "vi": line,
+                "flags": flagged(line, self._flagged_words),
+            }
         await self._repository.update(dub_id, segments=pieces)
         return await self._record(dub_id)
 
     async def dub(
-        self, dub_id: str, media_root: Path, *, captions: bool = True, music: bool = True
+        self,
+        dub_id: str,
+        media_root: Path,
+        *,
+        captions: bool = True,
+        music: bool = True,
+        original: bool = False,
     ) -> dict[str, Any]:
-        """Read the lines aloud, mix them over the picture and write the post text."""
+        """Read the lines aloud, mix them over the picture and write the post text.
+
+        With `original`, the sound of the source stays quietly under the new voice.
+        """
         record = await self._repository.get(dub_id)
         if record is None:
             raise DubUnavailable("No such dub")
@@ -240,6 +310,7 @@ class DubService:
             total=total,
             cues=caption_cues(spoken, total, credit) if captions else None,
             music=music,
+            original=original,
         )
         await cover_frame(output, folder / "cover.jpg")
         for name in ("dub.mp4", "cover.jpg"):
@@ -247,6 +318,7 @@ class DubService:
         voice.unlink(missing_ok=True)
         await self.mark(dub_id, "running", "Writing the caption")
         post = await self._model.write_post(" ".join(texts), credit)
+        await self._count(dub_id, "post", "llm", self._model, 1)
         link = f"{credit}\n{record['source_url']}"
         package = {
             "captions": [f"{caption}\n\n{link}" for caption in post["captions"]],
@@ -254,9 +326,33 @@ class DubService:
             "credit": credit,
             "ai_label_reminder": AI_LABEL_REMINDER,
             "too_fast_pieces": [i + 1 for i, item in enumerate(spoken) if item.overflow],
+            "flagged_pieces": [
+                i + 1 for i, text in enumerate(texts) if flagged(text, self._flagged_words)
+            ],
         }
         await self._repository.update(dub_id, status="ready", message="", package=package)
         return await self._record(dub_id)
+
+    async def usage(self, dub_id: str) -> dict[str, Any] | None:
+        """The paid calls made for this video, by kind, and their price when the ledger has it."""
+        record = await self._repository.get(dub_id)
+        if record is None:
+            return None
+        if self._ledger is None:
+            return {"calls": {}, "costs": []}
+        started = datetime.fromisoformat(record["created_at"])
+        summary = await self._ledger.summary(
+            AIUsageFilters(
+                from_time=started - timedelta(minutes=1),
+                to_time=datetime.now(UTC) + timedelta(minutes=1),
+                workstream="video_dub",
+                correlation_id=dub_id,
+            )
+        )
+        return {
+            "calls": {item.key: item.request_count for item in summary.by_operation},
+            "costs": [{"currency": c.currency, "amount": str(c.amount)} for c in summary.costs],
+        }
 
     async def _record(self, dub_id: str) -> dict[str, Any]:
         record = await self._repository.get(dub_id)

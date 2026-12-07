@@ -72,7 +72,17 @@ test("a video is dubbed only with its source and the right to reuse it", () => {
   assert.match(app, /path="dub"/);
   assert.match(app, /path="dub\/:dubId"/);
   assert.match(hook, /rights: "confirmed"/);
-  assert.match(page, /disabled=\{!ready \|\| upload\.isPending\}/);
-  assert.match(page, /Boolean\(file && sourceUrl\.trim\(\) && rights\)/);
+  assert.match(page, /disabled=\{!ready \|\| batch\.isPending\}/);
+  assert.match(page, /rows\.every\(\(row\) => row\.sourceUrl\.trim\(\)\) && rights/);
   assert.match(page, /not a licence/);
+});
+
+test("a dubbed line with a word TikTok does not allow is shown before posting", () => {
+  const page = src("pages", "Dub.tsx");
+  const hook = src("hooks", "useDub.ts");
+  assert.match(page, /TikTok does not allow/);
+  assert.match(page, /flagged_pieces/);
+  assert.match(page, /Keep the original sound quietly/);
+  assert.match(hook, /then_dub: true/);
+  assert.match(hook, /query\.set\("start"/);
 });
