@@ -8,7 +8,7 @@ import { LIVE_API } from "../hooks/useLive";
 import { RESULTS_API, useAccountActions, useLearnFromResults, useLedger, useResultActions } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
 import { money } from "../lib/money";
-import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
+import { HOOK_TYPES, platformName, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
 import { pilotApi } from "../services/pilotApi";
 import type { DubRecord } from "../types/dub";
@@ -90,7 +90,7 @@ export function ResultsPage() {
           <select className="input" value={filter} onChange={(event) => setFilter(event.target.value)}>
             <option value="">All accounts</option>
             <option value="unassigned">No account</option>
-            {accounts.map((account) => <option key={account.account_id} value={account.account_id}>{`${account.label} (${account.platform})`}</option>)}
+            {accounts.map((account) => <option key={account.account_id} value={account.account_id}>{`${account.label} (${platformName(account.platform)})`}</option>)}
           </select>
         </label>
       )}
@@ -150,7 +150,7 @@ function AccountsCard({ accounts }: { accounts: Account[] }) {
               </form>
             ) : (
               <>
-                <span><strong>{account.label}</strong>{` · ${account.platform}${account.niche ? ` · ${account.niche}` : ""}`}</span>
+                <span><strong>{account.label}</strong>{` · ${platformName(account.platform)}${account.niche ? ` · ${account.niche}` : ""}`}</span>
                 <span className="row">
                   <button className="btn btn-sm" onClick={() => setEditing({ id: account.account_id, label: account.label, niche: account.niche })}>Edit</button>
                   <button
@@ -378,7 +378,7 @@ function WhatWins({ wins, thinBaseline }: { wins: Ledger["wins"]; thinBaseline: 
           {shown.flatMap((group) => group.rows.map((row, index) => (
             <tr key={`${group.attribute}-${row.value}`}>
               <td>{index === 0 ? group.label : ""}</td>
-              <td>{row.value}</td>
+              <td>{group.attribute === "platform" ? platformName(row.value) : row.value}</td>
               <td>{row.posts}{row.few && <span className="pill pill-warn" style={{ marginLeft: 8 }}>few</span>}</td>
               <td>{row.median_ratio}</td>
               <td>{money(row.median_cost_per_1k_views)}</td>
@@ -423,7 +423,7 @@ function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
         {ratioPill}
       </div>
       <div className="row small">
-        <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.account_label ?? post.platform} post`}</a>
+        <a href={post.post_url} target="_blank" rel="noopener noreferrer">{`${post.account_label ?? platformName(post.platform)} post`}</a>
         <span className="muted">{`Posted ${new Date(post.posted_at).toLocaleString()} · ${post.age_days} days ago`}</span>
         {post.hook_text && <span>{`Hook: ${post.hook_text}`}</span>}
         {post.selling_angle && <span className="muted">{`Angle: ${post.selling_angle}`}</span>}
