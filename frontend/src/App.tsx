@@ -8,6 +8,7 @@ const TodayPage = lazy(() => import("./pages/Today").then((module) => ({ default
 const ProductsPage = lazy(() => import("./pages/Products").then((module) => ({ default: module.ProductsPage })));
 const VideosPage = lazy(() => import("./pages/Videos").then((module) => ({ default: module.VideosPage })));
 const DubPage = lazy(() => import("./pages/Dub").then((module) => ({ default: module.DubPage })));
+const LivePage = lazy(() => import("./pages/Live").then((module) => ({ default: module.LivePage })));
 const StudioPage = lazy(() => import("./pages/Studio").then((module) => ({ default: module.StudioPage })));
 const MemoryPage = lazy(() => import("./pages/Memory").then((module) => ({ default: module.MemoryPage })));
 const SamplesPage = lazy(() => import("./pages/Samples").then((module) => ({ default: module.SamplesPage })));
@@ -27,6 +28,8 @@ export default function App() {
           <Route path="videos" element={<VideosPage />} />
           <Route path="dub" element={<DubPage />} />
           <Route path="dub/:dubId" element={<DubPage />} />
+          <Route path="live" element={<LivePage />} />
+          <Route path="live/:liveId" element={<LivePage />} />
           <Route path="studio/:productId" element={<StudioPage />} />
           <Route path="samples" element={<SamplesPage />} />
           <Route path="results" element={<ResultsPage />} />

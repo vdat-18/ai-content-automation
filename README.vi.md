@@ -38,6 +38,13 @@ chép lời, viết câu tiếng Việt, đọc khớp với hình, thêm captio
 khác. Xem `docs/dub-pipeline.md`. Ghi nguồn không phải là giấy phép: chỉ lồng tiếng video của bạn, video được
 cấp phép dùng lại, hoặc được tác giả đồng ý.
 
+## Clip từ LIVE của bạn
+
+Luồng thứ ba: tải lên bản ghi một buổi LIVE do chính bạn phát (có xác nhận đây là LIVE của bạn), app chép lời
+ngay trên máy, tìm những đoạn nhắc đi nhắc lại từng sản phẩm đã thu thập (mã thuần, không chấm điểm viral),
+hiện lời để bạn tự đánh giá, rồi cắt các đoạn bạn chọn thành clip 9:16 có caption chạy theo lời, nhãn “Quảng
+cáo” và file zip để đăng. Đây là mặt và giọng của bạn nên không gắn nhãn AI. Xem `docs/live-clips.md`.
+
 ## Chạy
 
 Yêu cầu: Python 3.11+, [uv](https://docs.astral.sh/uv/), Node + pnpm, ffmpeg (ghép video, giọng, kiểm tra)
@@ -109,6 +116,7 @@ một database dùng một lần).
 
 - `docs/video-ads-pipeline.md`: thiết kế gốc của luồng ảnh → clip → video.
 - `docs/dub-pipeline.md`: lồng tiếng một video sang tiếng Việt, có ghi nguồn.
+- `docs/live-clips.md`: cắt clip từ bản ghi LIVE của chính bạn, theo sản phẩm bạn nhắc tới.
 - `docs/sample-ledger.md`: sổ mẫu thử nhận từ người bán và hạn đăng video.
 - `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
 - `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.

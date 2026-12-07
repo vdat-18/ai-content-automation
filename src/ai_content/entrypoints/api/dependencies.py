@@ -36,6 +36,7 @@ from ai_content.domains.marketing.products.keyframes import (
 )
 from ai_content.domains.marketing.products.keywords import KeywordService
 from ai_content.domains.marketing.products.knowledge import BamlKnowledgeCurator
+from ai_content.domains.marketing.products.lives import LiveService
 from ai_content.domains.marketing.products.media_store import MediaStore, S3RemoteMedia
 from ai_content.domains.marketing.products.originality import OriginalityGuard
 from ai_content.domains.marketing.products.posting import PostingPackageWriter
@@ -167,6 +168,7 @@ async def _interrupt_unfinished_runs(container: PostgresRuntimeContainer) -> Non
     try:
         await container.product_repository.interrupt_runs()
         await container.dub_repository.interrupt_runs()
+        await container.live_repository.interrupt_runs()
     except Exception as error:  # noqa: BLE001
         logger.warning("Could not mark the unfinished runs as interrupted: {}", error)
 
@@ -508,6 +510,29 @@ def dub_scope_for(request: Request):
 
 async def get_dub_service(request: Request) -> AsyncIterator[DubService]:
     async with dub_scope(_postgres_runtime(request)) as service:
+        yield service
+
+
+@asynccontextmanager
+async def live_scope(postgres: Any) -> AsyncIterator[LiveService]:
+    """Open the LIVE clips service, in a request or in a background task."""
+    settings = get_runtime_settings()
+    yield LiveService(
+        postgres.live_repository,
+        postgres.product_repository,
+        _remote_media(settings),
+        flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
+    )
+
+
+def live_scope_for(request: Request):
+    """A scope that stays usable after the request that asked for it has ended."""
+    postgres = _postgres_runtime(request)
+    return lambda: live_scope(postgres)
+
+
+async def get_live_service(request: Request) -> AsyncIterator[LiveService]:
+    async with live_scope(_postgres_runtime(request)) as service:
         yield service
 
 
