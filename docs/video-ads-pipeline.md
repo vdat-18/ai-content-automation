@@ -187,6 +187,27 @@ Image and AI-text calls are counted but stay unpriced until their price is measu
 clips beyond one per scene count as remade. Cost per order is not computed: the tool has no
 order data yet.
 
+### Version without music
+
+TikTok business accounts may only use the Commercial Music Library for commercial content, that
+music can only be added inside the TikTok app, and a pre-mixed track without a clear licence can
+get a sales video muted or removed. So every video built with background music is also kept as
+`videos/<id>/video_no_music.mp4` (hook variants in `hook_N/` too): the same picture, captions,
+stickers, AI mark and ad label, with only the voice-over and the sound effects. It is not encoded
+again: the voice and effects are mixed once more without the music (audio only) and laid on the
+finished picture by stream copy, about 2.5 s more on a 29 s build. It downloads with
+`GET /products/{id}/video?download=true&music=false` (`/hooks/{hook_id}/video?music=false` for a
+hook) as `<id>_no_music.mp4`; a video made without music answers with itself, and one made before
+this was kept answers 404 until it is built again. The posting checklist asks to post this version
+and pick a sound in the app.
+
+Every bundled music track has its licence in `config/music_licences.json` (`title`, `source`,
+`licence`, `url`, keyed by file name, next to the tracks; a track set with `AIC_BGM_PATH` is looked
+up in a `music_licences.json` beside it). The build logs a warning for a track with no entry or an
+`unknown` licence, keeps the entry in `video.json` (`music_track`), and the Finish step shows it.
+The source of `default_bgm.wav` is not known, so it is marked `unknown`: post the version without
+music until a track with a known licence replaces it.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

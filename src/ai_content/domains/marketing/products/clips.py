@@ -255,6 +255,34 @@ def find_bgm() -> Path | None:
     return None
 
 
+MUSIC_LICENCES = "music_licences.json"  # the licence of each track, next to the tracks
+
+
+def music_licence(track: Path) -> dict[str, str] | None:
+    """The track's entry (title, source, licence, url) in the licence list next to it, or None
+    when the list or the entry is missing."""
+    manifest = track.parent / MUSIC_LICENCES
+    if not manifest.is_file():
+        return None
+    entry = json.loads(manifest.read_text(encoding="utf-8"))["tracks"].get(track.name)
+    return (
+        None
+        if entry is None
+        else {key: str(entry[key]) for key in ("title", "source", "licence", "url")}
+    )
+
+
+async def swap_audio(video: Path, audio: Path | None, output: Path) -> None:
+    """The video with its sound replaced by `audio` (no sound when None); the picture and the
+    file's metadata, such as the AI mark, are copied as they are."""
+    sound = ["-i", str(audio), "-map", "1:a"] if audio is not None else []
+    await _run(
+        "ffmpeg", "-v", "error", "-y", "-i", str(video), *sound, "-map", "0:v",
+        "-map_metadata", "0", "-c", "copy", "-shortest",
+        "-movflags", "+faststart+use_metadata_tags", str(output),
+    )  # fmt: skip
+
+
 
 _SPRING_DAMPING = 8.0  # how fast the sticker's bounce dies out (per second)
 _SPRING_RATE = 10.7  # how fast it swings; with the damping this overshoots by about a tenth
@@ -435,6 +463,23 @@ async def _measured_loudnorm(inputs: list[str], graph: str) -> str:
     )
 
 
+async def _voice_track(voiceover: Path, effects: Path | None, silent: Path, output: Path) -> None:
+    """The voice-over with the sound effects under it, levelled; on the silent picture when
+    `output` is an mp4, alone when it is an m4a."""
+    extra = ["-i", str(effects)] if effects is not None else []
+    final = await _measured_loudnorm(
+        ["-i", str(voiceover), *extra], _voice_mix(0, None if effects is None else 1)
+    )
+    mixed = _voice_mix(1, None if effects is None else 2)
+    picture = ["-map", "0:v", "-c:v", "copy"] if output.suffix == ".mp4" else []
+    await _run(
+        "ffmpeg", "-v", "error", "-y", "-i", str(silent), "-i", str(voiceover), *extra,
+        "-filter_complex", f"{mixed};[pre]{final}[aout]", *picture, "-map", "[aout]",
+        "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest",
+        "-movflags", "+faststart", str(output),
+    )  # fmt: skip
+
+
 def _sticker_shown_from(clip: StitchClip, seconds: float) -> float:
     """Seconds into the part where its stickers start to slide in."""
     return min(clip.sticker_at, max(seconds - 1.0, 0.5))
@@ -476,6 +521,7 @@ async def stitch(
     voiceover: Path | None = None,
     bgm: Path | None = None,
     music: bool = True,
+    without_music: Path | None = None,
 ) -> None:
     """Join the clips into one seamless mp4, burn in captions, and lay audio on top.
 
@@ -486,6 +532,8 @@ async def stitch(
     Background music is auto-ducked under voice-over speech when available; `music=False` leaves
     it out, for someone who adds their own sound on the platform. With a voice-over, a whoosh is
     laid on each cut and a pop on each sticker.
+    When music is mixed in and `without_music` is given, the same voice-over and sound effects
+    without the music are also written there as an m4a, to lay on the finished picture.
     """
     if not clips:
         raise StitchUnavailable("No clip is ready to stitch")
@@ -605,19 +653,10 @@ async def stitch(
                 "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest",
                 "-movflags", "+faststart", output.name, cwd=output.parent,
             )  # fmt: skip
+            if without_music is not None:
+                await _voice_track(voiceover, effects, silent, without_music)
         elif voiceover is not None:
-            extra = ["-i", effects.name] if effects is not None else []
-            final = await _measured_loudnorm(
-                ["-i", str(voiceover), *extra], _voice_mix(0, None if effects is None else 1)
-            )
-            mixed = _voice_mix(1, None if effects is None else 2)
-            await _run(
-                "ffmpeg", "-v", "error", "-y", "-i", silent.name, "-i", str(voiceover), *extra,
-                "-filter_complex", f"{mixed};[pre]{final}[aout]",
-                "-map", "0:v", "-map", "[aout]",
-                "-c:v", "copy", "-c:a", "aac", "-ar", "44100", "-ac", "2", "-shortest",
-                "-movflags", "+faststart", output.name, cwd=output.parent,
-            )  # fmt: skip
+            await _voice_track(voiceover, effects, silent, output)
         elif bgm_path is not None:
             await _run(
                 "ffmpeg", "-v", "error", "-y", "-i", silent.name,

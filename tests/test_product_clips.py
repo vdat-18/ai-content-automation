@@ -3,6 +3,7 @@ import json
 import re
 import shutil
 import subprocess
+from pathlib import Path
 
 import httpx
 import pytest
@@ -28,6 +29,7 @@ from ai_content.domains.marketing.products.clips import (
     clip_frames,
     clip_seconds_for,
     cover_frame,
+    music_licence,
     sharpness,
     shot_seconds,
     still_tail_seconds,
@@ -386,6 +388,87 @@ async def test_building_the_video_records_how_it_was_made(tmp_path) -> None:
     assert (folder / "cover.jpg").is_file()
     [output] = await service.list_outputs(tmp_path)
     assert (output["shots"], output["voice"], output["has_cover"]) == (1, "Kim Oanh", True)
+
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
+async def test_the_video_is_also_kept_without_the_background_music(tmp_path, monkeypatch) -> None:
+    library = tmp_path / "music"
+    library.mkdir()
+    track = library / "loop.wav"
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=800:duration=10", str(track)],
+        check=True,
+    )  # fmt: skip
+    (library / "music_licences.json").write_text(
+        json.dumps({"tracks": {"loop.wav": {
+            "title": "Loop", "source": "made here", "licence": "CC0", "url": "https://x/l"
+        }}}),
+        encoding="utf-8",
+    )  # fmt: skip
+    monkeypatch.setenv("AIC_BGM_PATH", str(track))
+    service = await _service(tmp_path, _FakeVideo())
+    clip = tmp_path / "clips" / PRODUCT_ID / "shot_0.mp4"
+    clip.parent.mkdir(parents=True)
+    _make_clip(clip, "red", seconds=4, audio=False)
+    await service._repository.save_clip(
+        {
+            "product_id": PRODUCT_ID, "shot_index": 0, "status": "ready", "job_id": "j",
+            "job_model": "m", "video_path": f"clips/{PRODUCT_ID}/shot_0.mp4", "seconds": 5,
+            "attempts": 1, "error": None, "qa_problem": "",
+        }
+    )  # fmt: skip
+    folder = tmp_path / "videos" / PRODUCT_ID
+    folder.mkdir(parents=True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=150:duration=2",
+         str(folder / "voiceover.wav")],
+        check=True,
+    )  # fmt: skip
+    await service.note_voice(PRODUCT_ID, tmp_path, "Kim Oanh")
+    await service.build_video(PRODUCT_ID, tmp_path)
+
+    def music_level(video) -> float:  # how loud the 800 Hz track is in the first second
+        result = subprocess.run(
+            ["ffmpeg", "-v", "info", "-t", "1", "-i", str(video), "-vn",
+             "-af", "highpass=f=700,highpass=f=700,lowpass=f=900,astats", "-f", "null", "-"],
+            capture_output=True, text=True, check=True,
+        )  # fmt: skip
+        return float(re.findall(r"RMS level dB: (-?[\d.inf]+)", result.stderr)[-1])
+
+    main, plain = folder / "video.mp4", folder / "video_no_music.mp4"
+    assert music_level(plain) < music_level(main) - 20
+    assert sorted(_probe(plain, "stream=codec_type").split()) == ["audio", "video"]
+    assert _probe(plain, "format_tags=ai_generated").strip() == "true"  # the AI mark is kept
+    built = json.loads((folder / "video.json").read_text(encoding="utf-8"))
+    assert built["music_track"]["licence"] == "CC0"
+    assert await service.video_file(PRODUCT_ID, tmp_path, music=False) == plain
+    assert await service.music_track(PRODUCT_ID, tmp_path) == built["music_track"]
+
+    await service.build_video(PRODUCT_ID, tmp_path, music=False)
+    assert not plain.exists()  # the video itself has no music now
+    assert await service.video_file(PRODUCT_ID, tmp_path, music=False) == main
+
+
+def test_a_track_without_a_licence_entry_has_no_licence(tmp_path) -> None:
+    track = tmp_path / "a.wav"
+    assert music_licence(track) is None
+    (tmp_path / "music_licences.json").write_text(
+        json.dumps({"tracks": {"b.wav": {"title": "B", "source": "s", "licence": "l", "url": ""}}}),
+        encoding="utf-8",
+    )
+    assert music_licence(track) is None
+    assert music_licence(tmp_path / "b.wav") == {
+        "title": "B",
+        "source": "s",
+        "licence": "l",
+        "url": "",
+    }
+
+
+def test_every_bundled_track_has_a_licence_entry() -> None:
+    config = Path(__file__).resolve().parents[1] / "config"
+    for track in [*config.glob("*.wav"), *config.glob("*.mp3")]:
+        assert music_licence(track) is not None, track.name
 
 
 async def test_clip_prompt_follows_the_shots_delivery(tmp_path) -> None:

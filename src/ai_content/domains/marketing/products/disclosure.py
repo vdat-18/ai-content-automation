@@ -90,6 +90,11 @@ def posting_checklist(
             "Chọn đăng ảnh (không phải video), giữ đúng thứ tự từ ảnh 1, rồi gắn sản phẩm vào bài; "
             "nếu tài khoản chưa gắn được sản phẩm cho bài ảnh, hãy đăng video của sản phẩm.",
         )
+    if ad and not photo and not dubbed:  # only the product video has a version without music
+        steps.append(
+            "Đăng bản không có nhạc nền rồi chọn nhạc ngay trong TikTok: tài khoản doanh nghiệp chỉ "
+            "dùng nhạc trong Thư viện nhạc thương mại (Commercial Music Library)."
+        )
     if ad:
         steps += [
             f"Bật “Nội dung thương hiệu” hoặc “Quảng cáo” khi {post} giới thiệu sản phẩm để bán "

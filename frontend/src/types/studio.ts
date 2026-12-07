@@ -49,6 +49,8 @@ export type OutputItem = {
   shots: number;
   has_cover: boolean;
 };
-export type VideoInfo = { exists: boolean; voiceover: boolean; voice_id: string };
+export type MusicTrack = { title: string; source?: string; licence?: string; url?: string };
+// music_track is absent for a video made before the version without music was kept
+export type VideoInfo = { exists: boolean; voiceover: boolean; voice_id: string; music_track?: MusicTrack | null };
 export type RunEvent = { id: number; at: string; step: string; shot_index: number | null; status: string; message: string };
 export type Persona = { id: string; name: string; photos: number; attempts: number; default: boolean };

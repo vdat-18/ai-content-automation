@@ -58,9 +58,12 @@ from .clips import (
     clip_frames,
     clip_seconds_for,
     cover_frame,
+    find_bgm,
+    music_licence,
     shot_seconds,
     still_tail_seconds,
     stitch,
+    swap_audio,
     video_seconds,
 )
 from .costs import cost_ledger
@@ -265,6 +268,11 @@ def _photo_file(product_id: str, name: str) -> str:
 def _replies_file(product_id: str) -> str:
     """The answers to viewers' comments, kept beside the main video."""
     return f"videos/{product_id}/replies.json"
+
+
+# The same video with the voice and sound effects but no background music, so the music can be
+# picked in TikTok, from its Commercial Music Library for a business account
+NO_MUSIC_VIDEO = "video_no_music.mp4"
 
 
 def video_folder(product_id: str, variant: str = "") -> str:
@@ -2036,9 +2044,24 @@ class ProductCatalogService:
                     parts[number] = replace(
                         part, stickers=tuple(images), sticker_at=0.5 if at is None else at
                     )
-            await stitch(parts, store.path(relative), voice, music=music)
-        ad_label = await disclose(store.path(relative))
-        await store.push(relative)
+            track = find_bgm() if music else None
+            licence = music_licence(track) if track is not None else None
+            if track is not None and (licence is None or licence["licence"] == "unknown"):
+                logger.warning(
+                    "The music {} has no known licence; post the version without music", track.name
+                )
+            plain = Path(scratch) / "without_music.m4a"
+            await stitch(parts, store.path(relative), voice, track, music, without_music=plain)
+            ad_label = await disclose(store.path(relative))
+            await store.push(relative)
+            without = f"{where}/{NO_MUSIC_VIDEO}"
+            if track is not None:  # the same picture with only the voice and the sound effects
+                await swap_audio(
+                    store.path(relative), plain if plain.is_file() else None, store.path(without)
+                )
+                await store.push(without)
+            else:
+                await store.remove(without)
         cover = f"{where}/cover.jpg"
         await cover_frame(store.path(relative), store.path(cover))
         await store.push(cover)
@@ -2049,6 +2072,7 @@ class ProductCatalogService:
                 "built_at": datetime.now(UTC).isoformat(),
                 "captions": captions,
                 "music": music,
+                "music_track": None if track is None else licence or {"title": track.name},
                 "stickers": [kind for kinds in shown for kind in kinds],
                 "disclosure": {"ai_mark": True, "ad_label": ad_label},
                 "hook": hook,
@@ -2065,6 +2089,27 @@ class ProductCatalogService:
             f"captions {'yes' if captions else 'no'}" + (f", {variant}" if variant else ""),
         )
         return relative
+
+    async def video_file(
+        self, product_id: str, media_root: Path, variant: str = "", *, music: bool = True
+    ) -> Path | None:
+        """The local path of a finished video, or None. Without music it is the version without
+        the background music, or the video itself when it was made without music; None for a
+        video made before the version without music was kept."""
+        where = video_folder(product_id, variant)
+        store = self.media(media_root)
+        if music:
+            return await store.fetch(f"{where}/video.mp4")
+        built = await self._read_json(media_root, f"{where}/video.json") or {}
+        if "music_track" not in built:
+            return None
+        name = NO_MUSIC_VIDEO if built["music_track"] else "video.mp4"
+        return await store.fetch(f"{where}/{name}")
+
+    async def music_track(self, product_id: str, media_root: Path) -> dict[str, str] | None:
+        """The background track in the main video and its licence, or None without music."""
+        built = await self._read_json(media_root, f"{video_folder(product_id)}/video.json")
+        return (built or {}).get("music_track")
 
     async def mine_reviews(
         self, product_id: str, media_root: Path, text: str

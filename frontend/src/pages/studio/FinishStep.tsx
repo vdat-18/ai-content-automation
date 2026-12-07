@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, Download } from "lucide-react";
 import { useState } from "react";
 import { ErrorNote, PostingChecklist } from "../../components/ui";
-import { API } from "../../hooks/useStudio";
+import { API, useVideoInfo } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
 import { CommentReplies } from "./CommentReplies";
@@ -27,6 +27,8 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
   const pack = record.brief.post_package;
   const usage = useQuery({ queryKey: ["usage", productId], queryFn: ({ signal }) => getJson<Usage>(`/api/v1/ai-usage/summary?correlation_id=${productId}`, signal) });
   const used = (usage.data?.by_operation ?? []).filter((item) => USED[item.key]);
+  const track = useVideoInfo(productId).data?.music_track;
+  const licensed = track?.licence && track.licence !== "unknown";
 
   const writePack = useMutation({
     mutationFn: () => postJson<PostPackage>(`${API}/${productId}/post-package`),
@@ -73,8 +75,20 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
             {used.length > 0 && <p className="muted small">{`Made with ${used.map((item) => `${item.request_count} ${USED[item.key]}`).join(", ")}`}</p>}
             <div className="row">
               <a className="btn btn-primary btn-lg" href={`${API}/${productId}/video?download=true`}><Download size={18} aria-hidden="true" />Download video</a>
+              {track && <a className="btn btn-lg" href={`${API}/${productId}/video?download=true&music=false`}><Download size={18} aria-hidden="true" />Download without music</a>}
               <a className="btn btn-lg" href={`${API}/${productId}/cover?download=true`}>Download cover picture</a>
             </div>
+            {track && (
+              <>
+                <p className="muted small">Posting from a business account? Download the version without music and pick a sound from TikTok's Commercial Music Library in the app.</p>
+                <p className={licensed ? "muted small" : "notice notice-warn"}>
+                  {licensed
+                    ? `Music: ${track.title}, licence ${track.licence} (${track.source})`
+                    : `Music: ${track.title}, licence not known. Post the version without music.`}
+                  {licensed && track.url && <> <a href={track.url} target="_blank" rel="noreferrer">Licence</a></>}
+                </p>
+              </>
+            )}
             <div className="stack">
               <label className="field">
                 <span className="small">What would make the next video better?</span>

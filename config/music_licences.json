@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "note": "The licence of every bundled background track, keyed by file name. A track with licence 'unknown' must not be posted commercially; post the version without music and pick a sound in TikTok instead.",
+  "tracks": {
+    "default_bgm.wav": {
+      "title": "Default background loop",
+      "source": "unknown",
+      "licence": "unknown",
+      "url": ""
+    }
+  }
+}

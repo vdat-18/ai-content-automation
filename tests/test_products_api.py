@@ -398,14 +398,36 @@ def test_video_info_reports_whether_a_stitched_video_exists(
     tmp_path: Path, client: TestClient
 ) -> None:
     url = f"/api/v1/products/{PRODUCT_ID}/video-info"
-    assert client.get(url).json() == {"exists": False, "voiceover": False, "voice_id": ""}
+    none = {"voiceover": False, "voice_id": "", "music_track": None}
+    assert client.get(url).json() == {"exists": False, **none}
     video = tmp_path / "media" / "videos" / PRODUCT_ID / "video.mp4"
     video.parent.mkdir(parents=True)
     video.write_bytes(b"v")
-    assert client.get(url).json() == {"exists": True, "voiceover": False, "voice_id": ""}
+    assert client.get(url).json() == {"exists": True, **none}
     (video.parent / "voiceover.mp3").write_bytes(b"v")
     (video.parent / "voiceover.json").write_text('{"voice_id": "tiendat.mp3"}', encoding="utf-8")
-    assert client.get(url).json() == {"exists": True, "voiceover": True, "voice_id": "tiendat.mp3"}
+    voiced = {"exists": True, "voiceover": True, "voice_id": "tiendat.mp3"}
+    assert client.get(url).json() == {**none, **voiced}
+
+
+def test_the_video_downloads_without_its_music(tmp_path: Path, client: TestClient) -> None:
+    base = f"/api/v1/products/{PRODUCT_ID}"
+    folder = tmp_path / "media" / "videos" / PRODUCT_ID
+    folder.mkdir(parents=True)
+    (folder / "video.mp4").write_bytes(b"with music")
+    (folder / "video.json").write_text("{}", encoding="utf-8")
+    assert client.get(f"{base}/video?music=false").status_code == 404  # made before it was kept
+
+    track = {"title": "Loop", "source": "unknown", "licence": "unknown", "url": ""}
+    (folder / "video.json").write_text(json.dumps({"music_track": track}), encoding="utf-8")
+    (folder / "video_no_music.mp4").write_bytes(b"no music")
+    plain = client.get(f"{base}/video?download=true&music=false")
+    assert plain.content == b"no music"
+    assert f"{PRODUCT_ID}_no_music.mp4" in plain.headers["content-disposition"]
+    assert client.get(f"{base}/video-info").json()["music_track"] == track
+
+    (folder / "video.json").write_text('{"music_track": null}', encoding="utf-8")
+    assert client.get(f"{base}/video?music=false").content == b"with music"
 
 
 def test_people_are_created_given_photos_made_default_and_removed(client: TestClient) -> None:
