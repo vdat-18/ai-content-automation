@@ -673,6 +673,7 @@ ai_usage_events = Table(
         name="valid_ai_usage_status",
     ),
     CheckConstraint("request_count >= 0", name="nonnegative_ai_request_count"),
+    CheckConstraint("attempt_number IS NULL OR attempt_number > 0", name="positive_attempt_number"),
     CheckConstraint(
         "input_tokens IS NULL OR input_tokens >= 0", name="nonnegative_ai_input_tokens"
     ),
