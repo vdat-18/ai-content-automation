@@ -153,6 +153,7 @@ dub_projects = Table(
     Column("seconds", Integer),
     Column("segments", JSONB),
     Column("package", JSONB),
+    Column("own_seconds", Integer),
     *_timestamps(),
     schema="marketing",
 )

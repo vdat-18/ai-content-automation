@@ -212,6 +212,7 @@ function DubDetail({ dubId }: { dubId: string }) {
         </>
       )}
 
+      {record.package && record.status === "ready" && <OwnPart dubId={dubId} record={record} />}
       {record.package && record.status === "ready" && <PostPackage dubId={dubId} record={record} />}
       <Usage dubId={dubId} status={record.status} />
 
@@ -240,13 +241,47 @@ function Usage({ dubId, status }: { dubId: string; status: string }) {
   );
 }
 
+function OwnPart({ dubId, record }: { dubId: string; record: DubRecord }) {
+  const { ownPart } = useDubActions(dubId);
+  return (
+    <div className="stack">
+      <h3>4. Add your own part</h3>
+      <p className="muted small">
+        Film 3 to 60 seconds of your own: your face, your voice, the real product in your hands, what you think of it. It plays before the dub.
+        TikTok Shop counts a video that only changes the voice as unoriginal, so the video cannot be downloaded without it.
+      </p>
+      {record.own_seconds ? (
+        <div className="row">
+          <video key={record.own_seconds} src={`${DUB_API}/${dubId}/own`} controls playsInline preload="metadata" aria-label="Your own part" style={{ maxHeight: 240 }} />
+          <span className="muted small">{`Your part: ${record.own_seconds} s, at the start of the video`}</span>
+        </div>
+      ) : null}
+      <label className="field">
+        {record.own_seconds ? "Replace your part" : "Your part (a video with sound)"}
+        <input
+          type="file"
+          accept="video/mp4,video/quicktime,video/webm"
+          disabled={ownPart.isPending}
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            if (file) ownPart.mutate(file);
+            event.target.value = "";
+          }}
+        />
+      </label>
+      {ownPart.isPending && <div className="notice"><Spinner />Putting your part first…</div>}
+      <ErrorNote error={ownPart.error} />
+    </div>
+  );
+}
+
 function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
   const post = record.package;
   if (!post) return null;
   const flaggedPieces = post.flagged_pieces ?? [];
   return (
     <div className="stack">
-      <h3>4. Post it</h3>
+      <h3>5. Post it</h3>
       <div className="notice notice-warn">{post.ai_label_reminder}</div>
       {flaggedPieces.length > 0 && (
         <div className="notice notice-error" role="alert">{`Lines ${flaggedPieces.join(", ")} say words TikTok does not allow. Rewrite them above and make the video again before you post.`}</div>
@@ -262,10 +297,14 @@ function PostPackage({ dubId, record }: { dubId: string; record: DubRecord }) {
       ))}
       <p className="muted small">{post.hashtags.join(" ")}</p>
       <PostingChecklist steps={post.checklist} />
-      <div className="row">
-        <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
-        <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>
-      </div>
+      {record.own_seconds ? (
+        <div className="row">
+          <a className="btn btn-primary" href={`${DUB_API}/${dubId}/package`}><Download size={18} aria-hidden="true" />Download the package (zip)</a>
+          <a className="btn" href={`${DUB_API}/${dubId}/video?download=true`}>Download video only</a>
+        </div>
+      ) : (
+        <div className="notice notice-warn">Add your own part above to download the video.</div>
+      )}
     </div>
   );
 }

@@ -39,7 +39,8 @@ and always resumes from what is already done.
 
 A second flow: upload a video you may reuse (or send one from `douyin.com` with the extension), and the app
 transcribes it, writes Vietnamese lines, reads them aloud in step with the picture, adds captions and a
-source credit, and gives you a zip to post. You confirm the right to reuse the video, the source address is
+source credit, and gives you a zip to post once you add a part of your own (your face, voice or the real
+product) that plays first. You confirm the right to reuse the video, the source address is
 required, and the backend never downloads from other sites. See [docs/dub-pipeline.md](docs/dub-pipeline.md).
 
 ## Quick start

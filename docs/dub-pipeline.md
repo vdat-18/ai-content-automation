@@ -31,9 +31,17 @@ and post it with the source credited. Page: **Dub video** in the dashboard. API:
    background music is added under the voice the same way. Captions follow the voice, and a credit line
    `Nguồn: <creator or site>` stays on the picture for the whole video. `WriteDubPost` writes three captions
    and hashtags; each caption ends with the credit and the source address.
-5. **Post.** `GET /{id}/package` is a zip with `video.mp4`, `cover.jpg`, `caption.txt`, `source.txt`
-   and `checklist.txt`. Nothing is posted for you. `flagged_pieces` lists the lines to rewrite first;
-   the checklist names the TikTok settings to switch on (AI-generated content, branded content).
+5. **Your own part** (`PUT /{id}/own`, a video of 3 to 60 seconds with sound). Film your face, your
+   voice or the real product and what you think of it; it plays before the dub, on a 1080x1920
+   picture, with "Quảng cáo" on it when the dub is an ad. TikTok Shop counts reused content "even with
+   small edits" as unoriginal, and a creator's own commentary, demo or face as original, so the video
+   and the zip cannot be downloaded without this part (409). It can be added before or after the dub
+   and replaced; dubbing again puts it first again. `GET /{id}/video` (without `download`) still
+   plays the dub alone for checking.
+6. **Post.** `GET /{id}/package` is a zip with `video.mp4` (your part, then the dub), `cover.jpg`,
+   `caption.txt`, `source.txt` and `checklist.txt`. Nothing is posted for you. `flagged_pieces` lists
+   the lines to rewrite first; the checklist names the TikTok settings to switch on (AI-generated
+   content, branded content).
 
 ## Disclosure
 
@@ -72,6 +80,6 @@ it today).
 
 ## Data
 
-Table `marketing.dub_projects` (migration `d3f4a5b6c7d8`): status, message, source, creator, title, language,
-seconds, `segments` (start, end, slot, text, vi) and `package`. Files are in `media/dubs/<id>/`:
-`source.mp4`, `dub.mp4`, `cover.jpg`.
+Table `marketing.dub_projects` (migrations `d3f4a5b6c7d8`, `e4a5b6c7d8e9`): status, message, source,
+creator, title, language, seconds, `segments` (start, end, slot, text, vi), `package` and `own_seconds`.
+Files are in `media/dubs/<id>/`: `source.mp4`, `dub.mp4`, `cover.jpg`, `own.mp4`, `final.mp4`.

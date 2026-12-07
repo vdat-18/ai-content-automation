@@ -37,7 +37,7 @@ from .clips import (
     caption_measure,
     find_bgm,
 )
-from .disclosure import AD_LABEL
+from .disclosure import AD_LABEL, ad_label_filter
 from .speech import (
     MAX_SPEEDUP,
     SpeechClient,
@@ -54,6 +54,7 @@ _GAP = 0.05  # quiet kept between a spoken piece and the next one
 _CALL_SECONDS = 240
 _CREDIT_TAGS = r"{\an7\pos(40,180)\fs36\b0}"
 _AD_TAGS = r"{\an9\pos(1040,180)\fs36\b0}"  # top right, level with the source line
+OWN_SECONDS = (3, 60)  # the shortest and longest part of the person's own that opens a dub
 ORIGINAL_VOLUME = 0.25  # the original sound, when kept, before it dips under the new voice
 _DUCK = "sidechaincompress=threshold=0.08:ratio=4:attack=50:release=300"
 
@@ -283,6 +284,35 @@ async def cut_video(source: Path, output: Path, start: float, end: float) -> Non
         "ffmpeg", "-v", "error", "-y", "-ss", f"{start:.3f}", "-to", f"{end:.3f}", "-i", str(source),
         "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-movflags", "+faststart", str(output),
+        cwd=output.parent,
+    )  # fmt: skip
+
+
+_PORTRAIT = (
+    "scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,"
+    "setsar=1,fps=30,format=yuv420p"
+)
+
+
+async def join_videos(parts: list[Path], output: Path, *, label_first: bool = False) -> None:
+    """Play the videos one after another on a 9:16 picture; every part must have sound.
+
+    With `label_first`, the ad label is drawn on the first part (the later ones carry it
+    already).
+    """
+    font = caption_font() if label_first else None
+    graph = []
+    for n in range(len(parts)):
+        label = f",{ad_label_filter(font)}" if n == 0 and font is not None else ""
+        graph.append(f"[{n}:v]{_PORTRAIT}{label}[v{n}]")
+        graph.append(f"[{n}:a]aresample=44100,aformat=channel_layouts=stereo[a{n}]")
+    pairs = "".join(f"[v{n}][a{n}]" for n in range(len(parts)))
+    graph.append(f"{pairs}concat=n={len(parts)}:v=1:a=1[v][a]")
+    await _run(
+        "ffmpeg", "-v", "error", "-y", *(arg for part in parts for arg in ("-i", str(part))),
+        "-filter_complex", ";".join(graph), "-map", "[v]", "-map", "[a]",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p",
+        "-c:a", "aac", "-ar", "44100", "-ac", "2", "-movflags", "+faststart", str(output),
         cwd=output.parent,
     )  # fmt: skip
 

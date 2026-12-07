@@ -29,6 +29,7 @@ from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .dub_repository import PostgresDubRepository
 from .dubbing import (
     MAX_SECONDS,
+    OWN_SECONDS,
     DubModel,
     DubUnavailable,
     Segment,
@@ -36,6 +37,8 @@ from .dubbing import (
     clean_creator,
     credit_text,
     cut_video,
+    has_audio,
+    join_videos,
     listen,
     make_voice_track,
     mix_video,
@@ -48,6 +51,10 @@ from .speech import DEFAULT_VOICE, SpeechClient
 from .word_timing import word_starts
 
 AI_LABEL_REMINDER = "Video này được lồng tiếng bằng AI. Hãy bật nhãn nội dung do AI tạo khi đăng."
+OWN_PART_MISSING = (
+    "Add your own part first: a few seconds of your face, your voice or the real product. "
+    "A video that only changes the voice counts as unoriginal on TikTok Shop."
+)
 Transcriber = Callable[[Path, Path, float], Awaitable[tuple[str, list[Segment]]]]
 
 
@@ -340,7 +347,66 @@ class DubService:
             "disclosure": {"ai_mark": True, "ad_label": ad_label},
         }
         await self._repository.update(dub_id, status="ready", message="", package=package)
+        if record["own_seconds"]:
+            await self.mark(dub_id, "running", "Putting your part first")
+            await self._join(dub_id, store, ad_label=ad_label)
+            await self.mark(dub_id, "ready")
         return await self._record(dub_id)
+
+    async def add_own_part(
+        self, dub_id: str, media_root: Path, content: bytes
+    ) -> dict[str, Any] | None:
+        """Keep the person's own part (their face, voice or the real product), which opens the
+        dubbed video; a dub cannot be downloaded without it."""
+        record = await self._repository.get(dub_id)
+        if record is None:
+            return None
+        store = self.media(media_root)
+        relative = f"{_folder(dub_id)}/own.mp4"
+        own = store.path(relative)
+        upload = own.with_name("own_upload")
+        upload.parent.mkdir(parents=True, exist_ok=True)
+        upload.write_bytes(content)
+        try:
+            seconds = await video_seconds(upload)
+            low, high = OWN_SECONDS
+            if not low <= seconds <= high:
+                raise ValueError(f"Your part must be between {low} and {high} seconds long")
+            if not await has_audio(upload):
+                raise ValueError("Your part needs sound: say something of your own in it")
+            upload.replace(own)
+        finally:
+            upload.unlink(missing_ok=True)
+        await store.push(relative)
+        await self._repository.update(dub_id, own_seconds=round(seconds))
+        package = record["package"] or {}
+        if record["status"] == "ready" and package:
+            ad_label = package.get("disclosure", {}).get("ad_label", False)
+            await self._join(dub_id, store, ad_label=ad_label)
+        return await self._record(dub_id)
+
+    async def _join(self, dub_id: str, store: MediaStore, *, ad_label: bool) -> None:
+        """Make final.mp4: the person's own part, then the dubbed video, with the AI mark."""
+        own = await store.fetch(f"{_folder(dub_id)}/own.mp4")
+        dubbed = await store.fetch(f"{_folder(dub_id)}/dub.mp4")
+        if own is None or dubbed is None:
+            raise DubUnavailable("The video files are missing; make the dubbed video again")
+        final = dubbed.with_name("final.mp4")
+        await join_videos([own, dubbed], final, label_first=ad_label)
+        await disclose(final, dubbed=True, ad_label=False)
+        await store.push(f"{_folder(dub_id)}/final.mp4")
+
+    async def final_video(self, dub_id: str, media_root: Path) -> Path:
+        """The video to post: the own part, then the dub. Raises when the own part is missing."""
+        record = await self._repository.get(dub_id)
+        if record is None or not record["package"]:
+            raise DubUnavailable("The video is not made yet")
+        if not record["own_seconds"]:
+            raise DubUnavailable(OWN_PART_MISSING)
+        final = await self.media(media_root).fetch(f"{_folder(dub_id)}/final.mp4")
+        if final is None:
+            raise DubUnavailable("The video is not made yet")
+        return final
 
     async def usage(self, dub_id: str) -> dict[str, Any] | None:
         """The paid calls made for this video, by kind, and their price when the ledger has it."""
@@ -368,16 +434,12 @@ class DubService:
         assert record is not None
         return record
 
-    async def package_zip(self, dub_id: str, media_root: Path) -> bytes | None:
-        """The finished video, its cover and the text to post with it, in one zip."""
-        record = await self._repository.get(dub_id)
-        package = (record or {}).get("package")
-        if record is None or not package:
-            return None
+    async def package_zip(self, dub_id: str, media_root: Path) -> bytes:
+        """The video to post, its cover and the text to post with it, in one zip."""
+        video = await self.final_video(dub_id, media_root)
+        record = await self._record(dub_id)
+        package = record["package"]
         store = self.media(media_root)
-        video = await store.fetch(f"{_folder(dub_id)}/dub.mp4")
-        if video is None:
-            return None
         cover = await store.fetch(f"{_folder(dub_id)}/cover.jpg")
         text = "\n\n---\n\n".join(package["captions"]) + "\n\n" + " ".join(package["hashtags"])
         source = f"{package['credit']}\n{record['source_url']}\n{record['title']}\n"

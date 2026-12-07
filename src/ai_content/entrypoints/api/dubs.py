@@ -230,12 +230,50 @@ async def source_video(dub_id: str, service: DubService = Depends(get_dub_servic
     return await _file(service, dub_id, "source.mp4", "video/mp4")
 
 
+@router.put("/{dub_id}/own")
+async def add_own_part(
+    dub_id: str, request: Request, service: DubService = Depends(get_dub_service)
+) -> dict[str, Any]:
+    """Keep the person's own part (their face, voice or the real product) that opens the dub."""
+    record = await _existing(service, dub_id)
+    if record["status"] == "running":
+        raise HTTPException(status_code=409, detail="This video is being worked on right now")
+    kind = request.headers.get("content-type", "").split(";")[0].strip()
+    if kind not in VIDEO_TYPES:
+        raise HTTPException(status_code=415, detail=f"Use one of {sorted(VIDEO_TYPES)}")
+    content = await request.body()
+    if not content:
+        raise HTTPException(status_code=422, detail="The file is empty")
+    if len(content) > MAX_SOURCE_BYTES:
+        raise HTTPException(status_code=413, detail="The video is larger than 150 MB")
+    try:
+        updated = await service.add_own_part(dub_id, _media_root(), content)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except (DubUnavailable, StitchUnavailable) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    assert updated is not None
+    return updated
+
+
+@router.get("/{dub_id}/own")
+async def own_part(dub_id: str, service: DubService = Depends(get_dub_service)):
+    return await _file(service, dub_id, "own.mp4", "video/mp4")
+
+
 @router.get("/{dub_id}/video")
 async def dubbed_video(
     dub_id: str, download: bool = False, service: DubService = Depends(get_dub_service)
 ):
-    options = {"filename": f"{dub_id}.mp4"} if download else {}
-    return await _file(service, dub_id, "dub.mp4", "video/mp4", **options)
+    """The dub to watch; to download, the video to post: the own part, then the dub."""
+    if not download:
+        return await _file(service, dub_id, "dub.mp4", "video/mp4")
+    await _existing(service, dub_id)
+    try:
+        path = await service.final_video(dub_id, _media_root())
+    except DubUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    return FileResponse(path, media_type="video/mp4", filename=f"{dub_id}.mp4")
 
 
 @router.get("/{dub_id}/cover")
@@ -245,11 +283,12 @@ async def cover(dub_id: str, service: DubService = Depends(get_dub_service)):
 
 @router.get("/{dub_id}/package")
 async def package(dub_id: str, service: DubService = Depends(get_dub_service)) -> Response:
-    """The video, cover, caption and source in one zip, ready to post."""
+    """The video (own part first), cover, caption, source and checklist in one zip."""
     await _existing(service, dub_id)
-    content = await service.package_zip(dub_id, _media_root())
-    if content is None:
-        raise HTTPException(status_code=404, detail="The video is not made yet")
+    try:
+        content = await service.package_zip(dub_id, _media_root())
+    except DubUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
     return Response(
         content,
         media_type="application/zip",

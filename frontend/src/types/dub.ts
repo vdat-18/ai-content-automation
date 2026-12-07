@@ -32,6 +32,8 @@ export interface DubRecord {
   seconds: number | null;
   segments: DubPiece[] | null;
   package: DubPackage | null;
+  /** length of the person's own part that opens the video; needed to download */
+  own_seconds: number | null;
   created_at: string;
 }
 

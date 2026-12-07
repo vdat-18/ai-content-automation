@@ -62,8 +62,9 @@ export function useDubActions(dubId: string | undefined) {
     onSuccess: refresh,
   });
   const dub = useMutation({ mutationFn: (options: DubOptions) => dubApi.dub(dubId ?? "", options), onSuccess: refresh });
+  const ownPart = useMutation({ mutationFn: (file: File) => putFile<DubRecord>(`${DUB_API}/${dubId}/own`, file), onSuccess: refresh });
   const remove = useMutation({ mutationFn: () => deleteJson<{ deleted: boolean }>(`${DUB_API}/${dubId}`), onSuccess: () => refresh() });
-  return { translate, editLines, dub, remove };
+  return { translate, editLines, dub, ownPart, remove };
 }
 
 /** Upload several videos one after another; with `auto` each is translated and dubbed by itself. */

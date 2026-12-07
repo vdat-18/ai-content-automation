@@ -22,10 +22,13 @@ _COLUMNS = (
     "seconds",
     "segments",
     "package",
+    "own_seconds",
     "created_at",
 )
 # What a step may change on a project; the id, the source and the creator never change
-_CHANGEABLE = frozenset({"status", "message", "source_language", "seconds", "segments", "package"})
+_CHANGEABLE = frozenset(
+    {"status", "message", "source_language", "seconds", "segments", "package", "own_seconds"}
+)
 
 
 def _record(row: Any) -> dict[str, Any]:
@@ -63,7 +66,9 @@ class PostgresDubRepository:
     async def update(self, dub_id: str, **changes: Any) -> bool:
         unknown = set(changes) - _CHANGEABLE
         if unknown:
-            raise ValueError(f"A dub project does not have these changeable fields: {sorted(unknown)}")
+            raise ValueError(
+                f"A dub project does not have these changeable fields: {sorted(unknown)}"
+            )
         statement = (
             update(dub_projects)
             .where(dub_projects.c.dub_id == dub_id)

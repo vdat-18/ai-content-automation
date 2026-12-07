@@ -1,6 +1,7 @@
 import asyncio
 import io
 import shutil
+import subprocess
 import zipfile
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -12,6 +13,7 @@ from tests.pgstore import dub_repository, runtime_container, usage_repository
 from tests.test_dubbing import _Client, _timer, _Tone, _video
 
 from ai_content.domains.marketing.products import dubs as dubs_module
+from ai_content.domains.marketing.products.clips import video_seconds
 from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel, Segment
 from ai_content.domains.marketing.products.dubs import DubService
@@ -87,6 +89,14 @@ def client(
 
     app.dependency_overrides[get_dub_service] = provide
     return TestClient(app)
+
+
+def _silent_video(path: Path) -> None:
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=360x640:d=4:r=24",
+         "-pix_fmt", "yuv420p", str(path)],
+        check=True,
+    )  # fmt: skip
 
 
 @pytest.fixture
@@ -186,7 +196,31 @@ def test_a_video_goes_from_upload_to_a_package_ready_to_post(
     assert (media / "dubs" / dub_id / "dub.mp4").exists()
     assert not (media / "dubs" / dub_id / "voice.wav").exists()
 
+    assert client.get(f"/api/v1/dubs/{dub_id}/video").status_code == 200
+    for download in ("video?download=true", "package"):
+        refused = client.get(f"/api/v1/dubs/{dub_id}/{download}")
+        assert refused.status_code == 409 and "own part" in refused.json()["detail"]
+
+    silent = tmp_path / "silent.mp4"
+    _silent_video(silent)
+    no_sound = client.put(f"/api/v1/dubs/{dub_id}/own", content=silent.read_bytes(), headers=MP4)
+    assert no_sound.status_code == 422 and "sound" in no_sound.json()["detail"]
+    own = tmp_path / "own.mp4"
+    _video(own, seconds=4)
+    with_own = client.put(f"/api/v1/dubs/{dub_id}/own", content=own.read_bytes(), headers=MP4)
+    assert with_own.status_code == 200 and with_own.json()["own_seconds"] == 4
+    final = media / "dubs" / dub_id / "final.mp4"
+    assert asyncio.run(video_seconds(final)) == pytest.approx(
+        4 + asyncio.run(video_seconds(media / "dubs" / dub_id / "dub.mp4")), abs=0.3
+    )
+
     assert client.get(f"/api/v1/dubs/{dub_id}/video?download=true").status_code == 200
+    final.unlink()  # dubbing again puts the own part first again
+    client.post(f"/api/v1/dubs/{dub_id}/dub", json={"ad_label": False, "music": False})
+    asyncio.run(started.pop()[1](service))
+    again = client.get(f"/api/v1/dubs/{dub_id}").json()
+    assert again["status"] == "ready" and final.exists()
+    assert again["package"]["hashtags"] == ["#a"]
     assert client.get(f"/api/v1/dubs/{dub_id}/cover").headers["content-type"] == "image/jpeg"
     archive = zipfile.ZipFile(io.BytesIO(client.get(f"/api/v1/dubs/{dub_id}/package").content))
     assert sorted(archive.namelist()) == [

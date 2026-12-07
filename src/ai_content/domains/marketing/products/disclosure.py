@@ -38,7 +38,8 @@ def flagged(text: str, words: tuple[str, ...]) -> list[str]:
     return [w for w in words if re.search(rf"(?<!\w){re.escape(w)}(?!\w)", text, re.IGNORECASE)]
 
 
-def _ad_label_filter(font: Path) -> str:
+def ad_label_filter(font: Path) -> str:
+    """The ffmpeg filter that draws the ad label in the top right corner."""
     font_path = font.as_posix().replace(":", r"\:")
     return (
         f"drawtext=fontfile='{font_path}':text='{AD_LABEL}':fontcolor=white:fontsize=40"
@@ -55,7 +56,7 @@ async def disclose(video: Path, *, dubbed: bool = False, ad_label: bool = True) 
     font = caption_font() if ad_label else None
     marked = video.with_name(f"marked_{video.name}")
     picture = (
-        ["-vf", _ad_label_filter(font), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
+        ["-vf", ad_label_filter(font), "-c:v", "libx264", "-preset", "veryfast", "-crf", "18",
          "-pix_fmt", "yuv420p"]
         if font is not None
         else ["-c:v", "copy"]
@@ -90,8 +91,8 @@ def posting_checklist(
         ]
     if dubbed:
         steps.append(
-            "Thêm phần của riêng bạn (lời bình, gương mặt, cảnh sản phẩm thật) trước khi đăng: "
-            "video chỉ thay giọng bị TikTok Shop tính là nội dung không nguyên bản."
+            "Giữ phần của riêng bạn ở đầu video, kể cả khi sửa lại trên CapCut: video chỉ thay "
+            "giọng bị TikTok Shop tính là nội dung không nguyên bản."
         )
     if flagged:
         steps.insert(
