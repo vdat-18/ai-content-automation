@@ -29,7 +29,7 @@ Cảnh báo ở cạnh nút tải (`docs/originality-guard.md`). Nếu báo "g�
 
 ## 5. Đăng
 
-Tải gói đăng bài (zip): video, ảnh bìa, caption cho từng nền tảng, bình luận ghim, file phụ đề và checklist. Làm theo checklist: bật nhãn AI, gắn link sản phẩm trên TikTok, gõ chữ bìa, ghim bình luận. Mỗi tài khoản đăng 2–5 video khác nhau mỗi tuần.
+Tải gói đăng bài (zip): video, ảnh bìa, caption cho từng nền tảng, bình luận ghim, file phụ đề và checklist. Gói còn có `shopee.txt` (caption ngắn cho Shopee Video) và `share.txt` (tin nhắn ngắn để dán vào nhóm Zalo hoặc Facebook, kèm link video). Giới hạn độ dài caption của Shopee Video: chưa xác minh được, nên caption được giữ ngắn; nhãn nội dung do AI tạo của Shopee: có trong trung tâm trợ giúp Shopee nhưng ngày hiệu lực và thao tác chưa xác minh, hãy xem trang hướng dẫn hiện hành. Làm theo checklist: bật nhãn AI, gắn link sản phẩm trên TikTok, gõ chữ bìa, ghim bình luận. Mỗi tài khoản đăng 2–5 video khác nhau mỗi tuần.
 
 ## 6. Ghi kết quả
 

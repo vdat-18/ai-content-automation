@@ -126,5 +126,6 @@ một database dùng một lần).
 - `docs/keyword-and-comments.md`: gợi ý tìm kiếm của TikTok làm từ khóa, và câu hỏi/nghi ngờ trong bình luận dưới video của bạn (video trả lời, bình luận ghim).
 - `docs/daily-workflow.md`: quy trình mỗi ngày nối các công cụ: chọn sản phẩm, làm, kiểm tra, đăng, đo, học.
 - `docs/today-board.md`: trang Hôm nay (việc cần làm tiếp theo: số liệu cần nhập, hạn đăng mẫu, video đã xong chưa đăng, 2-5 bài mỗi tuần trên mỗi tài khoản), lịch đăng và bản xem lại tuần.
+- `docs/README.md`: mục lục tài liệu và thứ tự đọc hằng ngày.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

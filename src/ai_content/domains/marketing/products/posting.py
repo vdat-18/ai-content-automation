@@ -34,6 +34,9 @@ TIKTOK_HASHTAGS = 5
 _FACEBOOK_HASHTAGS = 5  # Facebook shows fewer posts with more hashtags
 _YOUTUBE_TITLE = 100  # the longest title YouTube takes
 _COVER_WORDS = 6
+# Shopee publishes no caption limit that could be confirmed (unverified); stay short on purpose
+_SHOPEE_CAPTION = 150
+_SHOPEE_HASHTAGS = 5
 CROSS_POST_CHECKLIST = (
     "Tải file video gốc ở đây lên từng nền tảng; không đăng lại video tải về từ TikTok vì có logo "
     "TikTok, Facebook và Instagram ít phân phối video mang logo của nền tảng khác.",
@@ -48,6 +51,9 @@ CROSS_POST_CHECKLIST = (
     "theo dõi, không có hoa hồng.",
     "Bật nhãn AI trên mỗi nền tảng: “Nội dung do AI tạo” trên TikTok, “AI info” trên Facebook và "
     "Instagram, “Altered or synthetic content” trên YouTube.",
+    "Shopee Video: dùng caption trong shopee.txt (độ dài giới hạn của Shopee chưa được xác minh), "
+    "gắn sản phẩm Shopee của bạn vào video; nếu video dùng cảnh do AI tạo, bật nhãn nội dung do AI "
+    "tạo của Shopee theo hướng dẫn hiện hành trước khi đăng.",
     "Gõ chữ bìa lên ảnh bìa và ghim bình luận ngay sau khi đăng, trên mọi nền tảng.",
 )
 
@@ -131,6 +137,17 @@ def _cut(text: str, limit: int) -> str:
     return text[: limit + 1].rsplit(" ", 1)[0].rstrip(" ,;:–-")
 
 
+def share_message(package: dict[str, Any]) -> str:
+    """A short message to paste in Zalo groups or Facebook with the video link."""
+    keyword = package.get("search_keyword") or ""
+    topic = f" về {keyword}" if keyword else ""
+    return (
+        f"Mình vừa làm video ngắn{topic}, bạn xem thử nhé: [dán link video vào đây]\n"
+        "Thấy hữu ích thì thả tim hoặc chia sẻ giúp mình. "
+        "Video có nội dung quảng cáo và có dùng hình ảnh, giọng đọc do AI tạo."
+    )
+
+
 def cross_posts(brief: dict[str, Any], package: dict[str, Any]) -> dict[str, Any]:
     """The text for Facebook or Instagram Reels and for YouTube Shorts, from the TikTok text.
 
@@ -146,8 +163,12 @@ def cross_posts(brief: dict[str, Any], package: dict[str, Any]) -> dict[str, Any
     if angle and not says(angle, keyword):
         title = f"{title} – {angle}" if title else angle
     part = f" – {part_label(package['series_part'])}" if package.get("series_part") else ""
+    shopee_tags = " ".join(package.get("hashtags", [])[:_SHOPEE_HASHTAGS])
+    shopee_caption = _cut(first_sentence(caption), _SHOPEE_CAPTION - len(shopee_tags) - 2)
     return {
         "facebook": {"caption": text},
+        "shopee": {"caption": f"{shopee_caption}\n\n{shopee_tags}".strip()},
+        "share": share_message(package),
         "youtube": {"title": _cut(title, _YOUTUBE_TITLE - len(part)) + part, "description": text},
     }
 
