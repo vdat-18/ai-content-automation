@@ -13,6 +13,7 @@ from ai_content.domains.marketing.products.originality_repository import (
 from ai_content.domains.marketing.products.repositories import PostgresProductRepository
 from ai_content.domains.marketing.products.result_repository import PostgresResultRepository
 from ai_content.domains.marketing.products.sample_repository import PostgresSampleRepository
+from ai_content.domains.marketing.products.today_repository import PostgresTodayRepository
 from ai_content.domains.marketing.products.trend_repository import PostgresTrendRepository
 from ai_content.platform.ai_usage import PostgresAIUsageRepository
 from ai_content.platform.database import Database
@@ -36,3 +37,4 @@ class PostgresRuntimeContainer:
         self.originality_repository = PostgresOriginalityRepository(engine)
         self.result_repository = PostgresResultRepository(engine)
         self.trend_repository = PostgresTrendRepository(engine)
+        self.today_repository = PostgresTodayRepository(engine)

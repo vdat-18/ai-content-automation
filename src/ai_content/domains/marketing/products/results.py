@@ -48,6 +48,17 @@ _BRIEF_HOOK_KINDS = frozenset({"video", "silent"})
 _VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_"}
 
 
+VARIANT_RULE = (
+    "A hook variant needs its hook id (hook_N), a reply video its reply id "
+    "(reply_N), and other outputs none"
+)
+
+
+def variant_fits(kind: str, variant: str | None) -> bool:
+    prefix = _VARIANT_PREFIX.get(kind)
+    return (variant is None) == (prefix is None) and (not variant or variant.startswith(prefix))
+
+
 class ResultNotFound(LookupError):
     pass
 
@@ -256,12 +267,8 @@ class ResultService:
 
     async def create_post(self, values: dict[str, Any]) -> dict[str, Any]:
         kind, variant = values["source_kind"], values.get("variant_id")
-        prefix = _VARIANT_PREFIX.get(kind)
-        if (variant is None) != (prefix is None) or (variant and not variant.startswith(prefix)):
-            raise ValueError(
-                "A hook variant needs its hook id (hook_N), a reply video its reply id "
-                "(reply_N), and other outputs none"
-            )
+        if not variant_fits(kind, variant):
+            raise ValueError(VARIANT_RULE)
         if not await self._repository.source_exists(kind, values["source_id"]):
             raise ResultNotFound("No such video, photo post or dub")
         if await self._repository.url_taken(values["post_url"]):

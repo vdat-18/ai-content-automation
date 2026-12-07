@@ -283,6 +283,32 @@ post_metrics = Table(
 )
 Index("ix_post_metrics_post", post_metrics.c.post_id, post_metrics.c.captured_at)
 
+# A post the user means to make: the calendar only reminds, nothing is posted automatically.
+# Marking it done records the real post in published_posts (post_id).
+planned_posts = Table(
+    "planned_posts",
+    metadata,
+    Column("plan_id", Text, primary_key=True),
+    Column("source_kind", Text, nullable=False),
+    Column("source_id", Text, nullable=False),
+    Column("variant_id", Text),
+    Column("platform", Text, nullable=False),
+    Column("planned_at", DateTime(timezone=True), nullable=False),
+    Column("status", Text, nullable=False, server_default=sql_text("'planned'")),
+    Column("post_id", Text),
+    *_timestamps(),
+    CheckConstraint(
+        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub')",
+        name="valid_source_kind",
+    ),
+    CheckConstraint(
+        "platform IN ('tiktok', 'facebook', 'instagram', 'youtube')", name="valid_platform"
+    ),
+    CheckConstraint("status IN ('planned', 'done', 'skipped')", name="valid_status"),
+    schema="marketing",
+)
+Index("ix_planned_posts_planned_at", planned_posts.c.planned_at)
+
 # Rows the extension read from a product research tool or a TikTok trend page, as the page showed
 # them (raw) and as numbers; the tools' numbers are estimates
 trend_signals = Table(
@@ -544,6 +570,7 @@ __all__ = [
     "product_samples",
     "published_posts",
     "post_metrics",
+    "planned_posts",
     "trend_signals",
     "trend_settings",
     "reference_images",

@@ -1,0 +1,113 @@
+"""The Today board (what to do next) and the posting calendar (reminders, no auto-posting)."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import AwareDatetime, BaseModel, Field
+
+from ai_content.domains.marketing.products.results import ResultConflict, ResultNotFound
+from ai_content.domains.marketing.products.today_service import (
+    PlanConflict,
+    PlanNotFound,
+    TodayService,
+)
+
+from .dependencies import get_today_service
+
+router = APIRouter(prefix="/api/v1/today", tags=["today"])
+
+Platform = Literal["tiktok", "facebook", "instagram", "youtube"]
+_URL = r"^https?://\S+$"
+
+
+class NewPlan(BaseModel):
+    source_kind: Literal["video", "hook", "carousel", "reply", "silent", "dub"]
+    source_id: str = Field(min_length=1, max_length=200)
+    variant_id: str | None = Field(default=None, pattern=r"^(hook|reply)_\d+$")
+    platform: Platform
+    planned_at: AwareDatetime
+
+
+class PlanChanges(BaseModel):
+    platform: Platform | None = None
+    planned_at: AwareDatetime | None = None
+
+
+class Done(BaseModel):
+    post_url: str = Field(pattern=_URL, max_length=2000)
+    posted_at: AwareDatetime | None = None
+
+
+def _problem(error: Exception) -> HTTPException:
+    if isinstance(error, (PlanNotFound, ResultNotFound)):
+        return HTTPException(status_code=404, detail=str(error))
+    if isinstance(error, (PlanConflict, ResultConflict)):
+        return HTTPException(status_code=409, detail=str(error))
+    return HTTPException(status_code=422, detail=str(error))
+
+
+@router.get("")
+async def board(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
+    """The prioritized to-do list and the posts per platform of the last 7 days."""
+    return await service.board()
+
+
+@router.get("/plans")
+async def plans(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
+    return {"items": await service.plans()}
+
+
+@router.post("/plans", status_code=201)
+async def create_plan(
+    body: NewPlan, service: TodayService = Depends(get_today_service)
+) -> dict[str, Any]:
+    try:
+        return await service.create_plan(body.model_dump())
+    except (PlanNotFound, ValueError) as error:
+        raise _problem(error) from error
+
+
+@router.patch("/plans/{plan_id}")
+async def reschedule(
+    plan_id: str, body: PlanChanges, service: TodayService = Depends(get_today_service)
+) -> dict[str, Any]:
+    changes = body.model_dump(exclude_none=True)
+    try:
+        return await service.reschedule(plan_id, changes)
+    except (PlanNotFound, PlanConflict) as error:
+        raise _problem(error) from error
+
+
+@router.post("/plans/{plan_id}/done")
+async def mark_done(
+    plan_id: str, body: Done, service: TodayService = Depends(get_today_service)
+) -> dict[str, Any]:
+    """Record the post the user made, with the link they pasted, in the results ledger."""
+    try:
+        return await service.mark_done(plan_id, body.post_url, body.posted_at)
+    except (PlanNotFound, PlanConflict, ResultNotFound, ResultConflict, ValueError) as error:
+        raise _problem(error) from error
+
+
+@router.post("/plans/{plan_id}/skip")
+async def skip(plan_id: str, service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
+    try:
+        return await service.skip(plan_id)
+    except (PlanNotFound, PlanConflict) as error:
+        raise _problem(error) from error
+
+
+@router.delete("/plans/{plan_id}")
+async def delete_plan(
+    plan_id: str, service: TodayService = Depends(get_today_service)
+) -> dict[str, bool]:
+    try:
+        await service.delete_plan(plan_id)
+    except PlanNotFound as error:
+        raise _problem(error) from error
+    return {"deleted": True}
+
+
+__all__ = ["router"]

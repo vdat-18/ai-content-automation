@@ -29,6 +29,7 @@ from .notifications import router as notifications_router
 from .products import router as products_router
 from .results import router as results_router
 from .samples import router as samples_router
+from .today import router as today_router
 from .trends import router as trends_router
 
 _APPLICATION_SETTINGS = ApplicationSettings()
@@ -64,6 +65,7 @@ app.include_router(notifications_router)
 app.include_router(products_router)
 app.include_router(results_router)
 app.include_router(samples_router)
+app.include_router(today_router)
 app.include_router(trends_router)
 
 

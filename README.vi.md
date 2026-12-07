@@ -113,5 +113,6 @@ một database dùng một lần).
 - `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
 - `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.
 - `docs/trend-signals.md`: tín hiệu xu hướng từ FastMoss, Kalodata, TikTok Creative Center, Search Insights và điểm cơ hội của sản phẩm.
+- `docs/today-board.md`: trang Hôm nay (việc cần làm tiếp theo: số liệu cần nhập, hạn đăng mẫu, video đã xong chưa đăng, 2-5 bài mỗi tuần) và lịch đăng.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

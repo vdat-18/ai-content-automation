@@ -142,6 +142,7 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 - [docs/originality-guard.md](docs/originality-guard.md): before a download, how much an output repeats your other outputs, and the cheapest fix.
 - [docs/results-ledger.md](docs/results-ledger.md): where each video was posted, its numbers over time and what wins on your account.
 - [docs/trend-signals.md](docs/trend-signals.md): trend rows from FastMoss, Kalodata, TikTok Creative Center and Search Insights, and the opportunity score of a product.
+- [docs/today-board.md](docs/today-board.md): the Today page (what to do next: numbers to add, sample deadlines, videos ready to post, 2-5 posts a week) and the posting calendar.
 - [docs/reference-corpus-and-content-plan.md](docs/reference-corpus-and-content-plan.md): the reference image library and the plan for several contents per product.
 - [frontend/DEVELOPMENT.md](frontend/DEVELOPMENT.md), [extension/README.md](extension/README.md)
 

@@ -47,6 +47,7 @@ from ai_content.domains.marketing.products.shortening import VoiceShortener
 from ai_content.domains.marketing.products.shot_alignment import ShotAligner
 from ai_content.domains.marketing.products.speech import SpeechClient
 from ai_content.domains.marketing.products.text_embedding import TextEmbedder
+from ai_content.domains.marketing.products.today_service import TodayService
 from ai_content.domains.marketing.products.trends import TrendService
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import (
@@ -577,3 +578,19 @@ async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
 
 async def get_trend_service(request: Request) -> AsyncIterator[TrendService]:
     yield TrendService(_postgres_runtime(request).trend_repository)
+
+
+async def get_today_service(request: Request) -> AsyncIterator[TodayService]:
+    """Yield the Today board, which reads the other ledgers and the media store."""
+    postgres = _postgres_runtime(request)
+    settings = get_runtime_settings()
+    media = MediaStore(settings.data_root / "media", _remote_media(settings))
+    yield TodayService(
+        postgres.today_repository,
+        ResultService(postgres.result_repository, media),
+        postgres.result_repository,
+        postgres.sample_repository,
+        TrendService(postgres.trend_repository),
+        postgres.originality_repository,
+        media,
+    )

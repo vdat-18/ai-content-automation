@@ -1,0 +1,191 @@
+"""The Today board and the posting calendar: reads the other ledgers, never posts anything."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from uuid import uuid4
+
+from .media_store import MediaStore
+from .originality_repository import PostgresOriginalityRepository
+from .result_repository import PostgresResultRepository
+from .results import VARIANT_RULE, ResultService, variant_fits
+from .sample_repository import PostgresSampleRepository
+from .silent import SILENT_VARIANT
+from .today import (
+    CLOSE,
+    PLATFORMS,
+    WEEKLY_MAX,
+    WEEKLY_MIN,
+    build_board,
+    output_name,
+    plan_warnings,
+    source_link,
+)
+from .today_repository import PostgresTodayRepository
+from .trends import TrendService
+
+# Plans that were done or skipped stay on the calendar this long
+KEEP_FINISHED = timedelta(days=14)
+
+
+class PlanNotFound(LookupError):
+    pass
+
+
+class PlanConflict(Exception):
+    pass
+
+
+class TodayService:
+    def __init__(
+        self,
+        repository: PostgresTodayRepository,
+        results: ResultService,
+        result_repository: PostgresResultRepository,
+        samples: PostgresSampleRepository,
+        trends: TrendService,
+        originality: PostgresOriginalityRepository,
+        media: MediaStore,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        today: Callable[[], date] = date.today,
+    ) -> None:
+        self._repository = repository
+        self._results = results
+        self._result_repository = result_repository
+        self._samples = samples
+        self._trends = trends
+        self._originality = originality
+        self._media = media
+        self._now = now
+        self._today = today
+
+    async def board(self) -> dict[str, Any]:
+        projects = await self._repository.projects()
+        board = build_board(
+            now=self._now(),
+            today=self._today(),
+            described=(await self._results.ledger())["posts"],
+            samples=await self._samples.list(),
+            plans=await self._repository.list_plans(),
+            finished=await self._finished(projects),
+            series=await self._repository.series(),
+            trends=(await self._trends.overview())["products"],
+            projects=projects,
+            titles=await self._repository.titles(),
+        )
+        return {
+            **board,
+            "rules": {"weekly_min": WEEKLY_MIN, "weekly_max": WEEKLY_MAX, "close_days": CLOSE.days},
+        }
+
+    async def plans(self) -> list[dict[str, Any]]:
+        """Plans still to do, and those done or skipped in the last 14 days, soonest first."""
+        everything = await self._repository.list_plans()
+        since = self._now() - KEEP_FINISHED
+        shown = [p for p in everything if p["status"] == "planned" or p["planned_at"] >= since]
+        return [await self._describe(plan, everything) for plan in shown]
+
+    async def create_plan(self, values: dict[str, Any]) -> dict[str, Any]:
+        kind, variant = values["source_kind"], values.get("variant_id")
+        if not variant_fits(kind, variant):
+            raise ValueError(VARIANT_RULE)
+        if not await self._result_repository.source_exists(kind, values["source_id"]):
+            raise PlanNotFound("No such video, photo post or dub")
+        plan = {"variant_id": None, **values, "plan_id": uuid4().hex, "status": "planned"}
+        await self._repository.create_plan(plan)
+        return await self._described(plan["plan_id"])
+
+    async def reschedule(self, plan_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        await self._open_plan(plan_id)
+        await self._repository.update_plan(plan_id, changes)
+        return await self._described(plan_id)
+
+    async def mark_done(
+        self, plan_id: str, post_url: str, posted_at: datetime | None
+    ) -> dict[str, Any]:
+        """Record the real post (the link the user pasted) in the results ledger."""
+        plan = await self._open_plan(plan_id)
+        post = await self._results.create_post(
+            {
+                "source_kind": plan["source_kind"],
+                "source_id": plan["source_id"],
+                "platform": plan["platform"],
+                "post_url": post_url,
+                "posted_at": posted_at or self._now(),
+                **({"variant_id": plan["variant_id"]} if plan["variant_id"] else {}),
+            }
+        )
+        await self._repository.update_plan(plan_id, {"status": "done", "post_id": post["post_id"]})
+        return {"plan": await self._described(plan_id), "post": post}
+
+    async def skip(self, plan_id: str) -> dict[str, Any]:
+        await self._open_plan(plan_id)
+        await self._repository.update_plan(plan_id, {"status": "skipped"})
+        return await self._described(plan_id)
+
+    async def delete_plan(self, plan_id: str) -> None:
+        if not await self._repository.delete_plan(plan_id):
+            raise PlanNotFound("No such plan")
+
+    async def _open_plan(self, plan_id: str) -> dict[str, Any]:
+        plan = await self._repository.get_plan(plan_id)
+        if plan is None:
+            raise PlanNotFound("No such plan")
+        if plan["status"] != "planned":
+            raise PlanConflict(f"This plan is already {plan['status']}")
+        return plan
+
+    async def _described(self, plan_id: str) -> dict[str, Any]:
+        everything = await self._repository.list_plans()
+        plan = next(p for p in everything if p["plan_id"] == plan_id)
+        return await self._describe(plan, everything)
+
+    async def _describe(
+        self, plan: dict[str, Any], everything: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        titles = await self._repository.titles()
+        warnings = []
+        if plan["status"] == "planned":
+            fingerprints = {f["output_id"]: f for f in await self._originality.all()}
+            warnings = plan_warnings(
+                plan, (await self._results.ledger())["posts"], everything, fingerprints
+            )
+        return {
+            **plan,
+            "name": output_name(plan["source_kind"], plan["source_id"], plan["variant_id"], titles),
+            "platform_name": PLATFORMS[plan["platform"]],
+            "link": source_link(plan["source_kind"], plan["source_id"]),
+            "warnings": warnings,
+        }
+
+    async def _json(self, relative: str) -> dict[str, Any]:
+        return (
+            json.loads(await self._media.read(relative))
+            if await self._media.exists(relative)
+            else {}
+        )
+
+    async def _finished(self, projects: list[str]) -> list[dict[str, Any]]:
+        """Every made output of every project: its video, hook variants, replies, silent version
+        and photo post."""
+        found = []
+
+        async def add(kind: str, project: str, variant: str, video: str) -> None:
+            if await self._media.exists(video):
+                found.append(
+                    {"source_kind": kind, "source_id": project, "variant_id": variant or None}
+                )
+
+        for project in projects:
+            where = f"videos/{project}"
+            await add("video", project, "", f"{where}/video.mp4")
+            for hook in (await self._json(f"{where}/hooks.json")).get("hooks") or []:
+                await add("hook", project, hook["id"], f"{where}/{hook['id']}/video.mp4")
+            for reply in (await self._json(f"{where}/replies.json")).get("replies") or []:
+                await add("reply", project, reply["id"], f"{where}/{reply['id']}/video.mp4")
+            await add("silent", project, "", f"{where}/{SILENT_VARIANT}/video.mp4")
+            await add("carousel", project, "", f"photos/{project}/post.json")
+        return found
