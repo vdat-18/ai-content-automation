@@ -26,3 +26,11 @@ Runs in your own Chrome. You log in and solve any security check; the extension 
 - TikTok and Pinterest runs are separate: each has its own queue, tabs and pauses.
 - The extension never solves captchas: you do, and it carries on.
 - Tests: `node --test extension/tests/background.test.cjs`.
+
+## Dub a Douyin video
+
+Open a video on `www.douyin.com`, let it play, fill in the creator (shown as the source), tick "I have the right to reuse this video" and press "Send this video to Dub". The extension copies that one video from your own browser (it never runs by itself and never crawls) and sends it to `PUT /api/v1/dubs/upload` with the page address as the source. Translate and voice it on the Dub page.
+
+- Only `douyin.com`, `douyinvod.com` and `douyincdn.com` addresses are fetched.
+- Streamed videos (`blob:` addresses) cannot be copied; download the file yourself and upload it on the Dub page.
+- Douyin changes its pages often; this was not run against the live site, so expect to adjust `douyin.js`.

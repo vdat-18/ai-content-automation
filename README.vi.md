@@ -25,6 +25,14 @@ video ghép hoàn chỉnh và caption. Người dùng đọc **kịch bản** v�
 Pipeline chạy nền trên server, kết quả và lý do dừng được lưu (xem `product_pipeline_runs`) và có thông báo
 khi xong. Chạy lại luôn tiếp tục từ phần đã làm, không làm lại phần đã có.
 
+## Lồng tiếng lại một video
+
+Luồng thứ hai: tải lên một video bạn được phép dùng lại (hoặc gửi từ `douyin.com` bằng extension), app
+chép lời, viết câu tiếng Việt, đọc khớp với hình, thêm caption và dòng ghi nguồn, rồi cho bạn một file zip để
+đăng. Bạn phải xác nhận có quyền dùng lại, địa chỉ nguồn là bắt buộc, và backend không tải video từ trang
+khác. Xem `docs/dub-pipeline.md`. Ghi nguồn không phải là giấy phép: chỉ lồng tiếng video của bạn, video được
+cấp phép dùng lại, hoặc được tác giả đồng ý.
+
 ## Chạy
 
 Yêu cầu: Python 3.11+, [uv](https://docs.astral.sh/uv/), Node + pnpm, ffmpeg (ghép video, giọng, kiểm tra)
@@ -95,5 +103,6 @@ một database dùng một lần).
 ## Tài liệu
 
 - `docs/video-ads-pipeline.md`: thiết kế gốc của luồng ảnh → clip → video.
+- `docs/dub-pipeline.md`: lồng tiếng một video sang tiếng Việt, có ghi nguồn.
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

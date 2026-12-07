@@ -24,6 +24,7 @@ from ai_content.settings import ApplicationSettings
 from .ai_usage import router as ai_usage_router
 from .creative_knowledge import router as creative_knowledge_router
 from .dependencies import check_runtime_readiness, get_runtime_settings, lifespan
+from .dubs import router as dubs_router
 from .notifications import router as notifications_router
 from .products import router as products_router
 
@@ -55,6 +56,7 @@ app.add_middleware(
 app.mount("/internal/metrics", metrics_asgi_app(), name="internal-metrics")
 app.include_router(ai_usage_router)
 app.include_router(creative_knowledge_router)
+app.include_router(dubs_router)
 app.include_router(notifications_router)
 app.include_router(products_router)
 

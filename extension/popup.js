@@ -70,9 +70,24 @@ const showCapture = (capture) => {
   }
 };
 
+const DUB_PAGE = "http://localhost:8080/dashboard/dub";
+const showDub = (dub) => {
+  const note = document.getElementById("dub-note");
+  const link = document.getElementById("dub-open");
+  link.hidden = true;
+  if (!dub) return;
+  if (dub.stored === "sending") note.textContent = "Copying the video...";
+  else if (dub.stored === "uploaded") {
+    note.textContent = "Sent. Translate and voice it on the Dub page.";
+    link.href = `${DUB_PAGE}/${dub.dubId}`;
+    link.hidden = false;
+  } else note.textContent = `Not sent: ${dub.reason || "unknown error"}`;
+};
+
 const refresh = () =>
-  chrome.storage.local.get({ enabled: false, sent: 0, error: "", walker: null, pinWalker: null, autoNote: "", lastCapture: null }, (s) => {
+  chrome.storage.local.get({ enabled: false, sent: 0, error: "", walker: null, pinWalker: null, autoNote: "", lastCapture: null, lastDub: null }, (s) => {
     showCapture(s.lastCapture);
+    showDub(s.lastDub);
     const w = s.walker;
     const pin = s.pinWalker;
     document.getElementById("auto-note").textContent = s.autoNote;
@@ -102,6 +117,32 @@ document.getElementById("send-one").addEventListener("click", () => {
     document.getElementById("send-note").textContent = "Sending...";
     document.getElementById("open-studio").hidden = true;
     chrome.storage.local.set({ lastCapture: null }, () => sendToTab(tab.id, { type: "capture-now" }));
+  });
+});
+document.getElementById("dub-send").addEventListener("click", () => {
+  const note = document.getElementById("dub-note");
+  if (!document.getElementById("dub-rights").checked) {
+    note.textContent = "Confirm that you have the right to reuse this video first.";
+    return;
+  }
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (!tab?.id || !(tab.url || "").startsWith("https://www.douyin.com/")) {
+      note.textContent = "Open a video on douyin.com first.";
+      return;
+    }
+    chrome.tabs.sendMessage(tab.id, { type: "douyin-find" }, (found) => {
+      if (chrome.runtime.lastError || !found) {
+        note.textContent = "Reload the Douyin tab (F5), then try again.";
+        return;
+      }
+      if (!found.ok) {
+        note.textContent = found.reason;
+        return;
+      }
+      const creator = document.getElementById("dub-creator").value;
+      chrome.runtime.sendMessage({ type: "douyin-upload", src: found.src, pageUrl: found.pageUrl, title: found.title, creator });
+    });
   });
 });
 document.getElementById("capture").addEventListener("click", () => {

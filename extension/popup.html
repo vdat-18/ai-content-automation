@@ -68,6 +68,19 @@
       <button id="pin-stop" class="ghost danger" hidden>Stop</button>
     </section>
 
+    <section class="card">
+      <h2>3. Dub a Douyin video</h2>
+      <p class="hint">Open a Douyin video, let it play, then press the button. The video is copied from your own browser to the Dub page, where it is translated and voiced in Vietnamese. The source is credited on the video.</p>
+      <label class="field">
+        <span>Creator (shown as the source)</span>
+        <input type="text" id="dub-creator" maxlength="60" placeholder="@name" />
+      </label>
+      <label class="hint"><input type="checkbox" id="dub-rights" /> I have the right to reuse this video</label>
+      <button id="dub-send" class="primary">Send this video to Dub</button>
+      <div id="dub-note" class="note"></div>
+      <a id="dub-open" class="primary" target="_blank" rel="noopener" hidden>Open the Dub page</a>
+    </section>
+
     <details class="card">
       <summary>Manual</summary>
       <button id="capture" class="secondary">Capture this page</button>

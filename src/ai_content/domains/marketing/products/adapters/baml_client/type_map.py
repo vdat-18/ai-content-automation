@@ -31,6 +31,15 @@ type_map = {
     "types.CuratedRule": types.CuratedRule,
     "stream_types.CuratedRule": stream_types.CuratedRule,
 
+    "types.DubLine": types.DubLine,
+    "stream_types.DubLine": stream_types.DubLine,
+
+    "types.DubPost": types.DubPost,
+    "stream_types.DubPost": stream_types.DubPost,
+
+    "types.DubTranslation": types.DubTranslation,
+    "stream_types.DubTranslation": stream_types.DubTranslation,
+
     "types.KeyframeCheck": types.KeyframeCheck,
     "stream_types.KeyframeCheck": stream_types.KeyframeCheck,
 

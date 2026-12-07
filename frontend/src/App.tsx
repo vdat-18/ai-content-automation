@@ -6,6 +6,7 @@ import { Skeleton } from "./components/ui";
 const HomePage = lazy(() => import("./pages/Home").then((module) => ({ default: module.HomePage })));
 const ProductsPage = lazy(() => import("./pages/Products").then((module) => ({ default: module.ProductsPage })));
 const VideosPage = lazy(() => import("./pages/Videos").then((module) => ({ default: module.VideosPage })));
+const DubPage = lazy(() => import("./pages/Dub").then((module) => ({ default: module.DubPage })));
 const StudioPage = lazy(() => import("./pages/Studio").then((module) => ({ default: module.StudioPage })));
 const MemoryPage = lazy(() => import("./pages/Memory").then((module) => ({ default: module.MemoryPage })));
 const NotificationsPage = lazy(() => import("./pages/Notifications").then((module) => ({ default: module.NotificationsPage })));
@@ -18,6 +19,8 @@ export default function App() {
           <Route index element={<HomePage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="videos" element={<VideosPage />} />
+          <Route path="dub" element={<DubPage />} />
+          <Route path="dub/:dubId" element={<DubPage />} />
           <Route path="studio/:productId" element={<StudioPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />

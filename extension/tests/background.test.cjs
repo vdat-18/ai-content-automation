@@ -16,6 +16,7 @@ function makeWorld(fetchImpl = async () => ({ json: async () => [] })) {
   const removed = [];
   const notes = [];
   const refusals = { create: 0 };
+  const rules = [];
   let handler;
   const chrome = {
     storage: {
@@ -40,6 +41,7 @@ function makeWorld(fetchImpl = async () => ({ json: async () => [] })) {
       },
       update: () => Promise.resolve(),
     },
+    declarativeNetRequest: { updateSessionRules: async (change) => rules.push(change) },
     action: { setBadgeText: () => {} },
     notifications: { create: (options) => notes.push(options.message) },
     runtime: { onMessage: { addListener: (listener) => { handler = listener; } } },
@@ -57,6 +59,7 @@ function makeWorld(fetchImpl = async () => ({ json: async () => [] })) {
     setTimeout: (callback, ms) => setTimeout(callback, Math.max(0, ms / SPEED)),
     clearTimeout,
     Math,
+    URLSearchParams,
   };
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(path.join(__dirname, "..", "background.js"), "utf8"), context);
@@ -65,7 +68,7 @@ function makeWorld(fetchImpl = async () => ({ json: async () => [] })) {
       const returned = handler(message, { tab: tab ? { id: tab } : undefined }, resolve);
       if (!returned) resolve();
     });
-  return { store, opened, removed, notes, refusals, send };
+  return { store, opened, removed, notes, refusals, rules, send };
 }
 
 const wait = (virtualMs) => new Promise((resolve) => setTimeout(resolve, virtualMs / SPEED));
@@ -206,4 +209,57 @@ test("a tab that Chrome refuses to open while the user drags a tab is opened aga
   await new Promise((resolve) => setTimeout(resolve, 100));
   assert.deepEqual(w.opened.map((entry) => entry.url), urls(2));
   assert.equal(w.store.walker.running, true);
+});
+
+const VIDEO = "https://v3-web.douyinvod.com/abc/video/tos/cn/x.mp4";
+const douyin = (extra = {}) => ({ src: VIDEO, pageUrl: "https://www.douyin.com/video/730", creator: "@linh", title: "Ao", ...extra });
+
+test("a Douyin video is copied and sent to the Dub page with the source and the rights confirmation", async () => {
+  const calls = [];
+  const w = makeWorld(async (url, options = {}) => {
+    calls.push({ url: String(url), options });
+    if (String(url) === VIDEO) return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) };
+    return { ok: true, status: 200, json: async () => ({ dub_id: "d1" }) };
+  });
+  await w.send({ type: "douyin-upload", ...douyin() });
+  await wait(100);
+  assert.deepEqual(w.store.lastDub, { stored: "uploaded", dubId: "d1", reason: "" });
+  assert.equal(calls[0].options.credentials, "include");
+  const upload = new URL(calls[1].url);
+  assert.equal(upload.origin + upload.pathname, "http://127.0.0.1:8000/api/v1/dubs/upload");
+  assert.equal(upload.searchParams.get("source_url"), "https://www.douyin.com/video/730");
+  assert.equal(upload.searchParams.get("creator"), "@linh");
+  assert.equal(upload.searchParams.get("rights"), "confirmed");
+  assert.equal(calls[1].options.method, "PUT");
+  assert.equal(w.rules[0].addRules[0].action.requestHeaders[0].value, "https://www.douyin.com/");
+});
+
+test("a video from anywhere but Douyin is never fetched", async () => {
+  const calls = [];
+  const w = makeWorld(async (url) => {
+    calls.push(String(url));
+    return { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) };
+  });
+  for (const src of ["http://v3-web.douyinvod.com/x.mp4", "https://evildouyinvod.com/x.mp4", "https://douyinvod.com.evil.example/x.mp4", "https://127.0.0.1:8000/secret"]) {
+    await w.send({ type: "douyin-upload", ...douyin({ src }) });
+    await wait(100);
+    assert.equal(w.store.lastDub.stored, "refused", src);
+  }
+  assert.deepEqual(calls, []);
+});
+
+test("the popup learns why Douyin or the Dub page refused the video", async () => {
+  const gone = makeWorld(async () => ({ ok: false, status: 403 }));
+  await gone.send({ type: "douyin-upload", ...douyin() });
+  await wait(100);
+  assert.match(gone.store.lastDub.reason, /HTTP 403/);
+
+  const rejected = makeWorld(async (url) =>
+    String(url) === VIDEO
+      ? { ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) }
+      : { ok: false, status: 409, json: async () => ({ detail: "Use a video between 1 and 180 seconds long" }) },
+  );
+  await rejected.send({ type: "douyin-upload", ...douyin() });
+  await wait(100);
+  assert.deepEqual(rejected.store.lastDub, { stored: "refused", reason: "Use a video between 1 and 180 seconds long" });
 });

@@ -77,6 +77,18 @@ class LlmResponseParser:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ShortenVoiceover", llm_response=llm_response, mode="request")
         return typing.cast(types.ShortenedLine, __result__)
 
+    def TranslateDub(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> types.DubTranslation:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="TranslateDub", llm_response=llm_response, mode="request")
+        return typing.cast(types.DubTranslation, __result__)
+
+    def WriteDubPost(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> types.DubPost:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="WriteDubPost", llm_response=llm_response, mode="request")
+        return typing.cast(types.DubPost, __result__)
+
     def WritePostingPackage(
         self, llm_response: str, baml_options: BamlCallOptions = {},
     ) -> types.PostingPackage:
@@ -144,6 +156,18 @@ class LlmStreamParser:
     ) -> stream_types.ShortenedLine:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="ShortenVoiceover", llm_response=llm_response, mode="stream")
         return typing.cast(stream_types.ShortenedLine, __result__)
+
+    def TranslateDub(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> stream_types.DubTranslation:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="TranslateDub", llm_response=llm_response, mode="stream")
+        return typing.cast(stream_types.DubTranslation, __result__)
+
+    def WriteDubPost(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> stream_types.DubPost:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="WriteDubPost", llm_response=llm_response, mode="stream")
+        return typing.cast(stream_types.DubPost, __result__)
 
     def WritePostingPackage(
         self, llm_response: str, baml_options: BamlCallOptions = {},

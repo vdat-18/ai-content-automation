@@ -64,3 +64,15 @@ test("the studio pauses for image review before the video is paid for", () => {
   assert.match(images, /Approve every scene to continue/);
   assert.match(hook, /pipeline/);
 });
+
+test("a video is dubbed only with its source and the right to reuse it", () => {
+  const app = src("App.tsx");
+  const hook = src("hooks", "useDub.ts");
+  const page = src("pages", "Dub.tsx");
+  assert.match(app, /path="dub"/);
+  assert.match(app, /path="dub\/:dubId"/);
+  assert.match(hook, /rights: "confirmed"/);
+  assert.match(page, /disabled=\{!ready \|\| upload\.isPending\}/);
+  assert.match(page, /Boolean\(file && sourceUrl\.trim\(\) && rights\)/);
+  assert.match(page, /not a licence/);
+});

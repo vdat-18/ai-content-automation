@@ -1,4 +1,8 @@
 const COLLECTOR = "http://127.0.0.1:8000/api/v1/products";
+const DUBS = "http://127.0.0.1:8000/api/v1/dubs";
+const MAX_DUB_BYTES = 150 * 1024 * 1024;
+// Only Douyin's own video hosts are read; the page cannot make this worker fetch any other address.
+const DOUYIN_MEDIA = /^https:\/\/([a-z0-9-]+\.)*(douyinvod|douyincdn|douyin)\.com\//;
 const PAGE_TIMEOUT_MS = 120_000;
 const MAX_TABS = 20;
 
@@ -82,6 +86,37 @@ async function ingest(payload) {
     await chrome.storage.local.set({ sent: s.sent + 1, error: failed ? `${failed} images could not be checked for duplicates (see the References page)` : "" });
   } catch (error) {
     await chrome.storage.local.set({ error: String(error) });
+  }
+}
+
+// ---- a Douyin video the user chose goes to the Dub page ------------------------------
+async function uploadDub({ src, pageUrl, creator, title }) {
+  const fail = (reason) => chrome.storage.local.set({ lastDub: { stored: "refused", reason } });
+  if (!DOUYIN_MEDIA.test(String(src))) return fail("The video does not come from Douyin.");
+  try {
+    // Douyin's video servers want to see their own site as the referrer
+    await chrome.declarativeNetRequest.updateSessionRules({
+      removeRuleIds: [1],
+      addRules: [
+        {
+          id: 1,
+          priority: 1,
+          action: { type: "modifyHeaders", requestHeaders: [{ header: "referer", operation: "set", value: "https://www.douyin.com/" }] },
+          condition: { urlFilter: "||douyinvod.com", resourceTypes: ["xmlhttprequest"] },
+        },
+      ],
+    });
+    const video = await fetch(src, { credentials: "include" });
+    if (!video.ok) return fail(`Douyin refused the video (HTTP ${video.status}).`);
+    const bytes = await video.arrayBuffer();
+    if (!bytes.byteLength || bytes.byteLength > MAX_DUB_BYTES) return fail("The video is empty or larger than 150 MB.");
+    const query = new URLSearchParams({ source_url: pageUrl, creator: creator || "", title: title || "", rights: "confirmed" });
+    const response = await fetch(`${DUBS}/upload?${query}`, { method: "PUT", headers: { "Content-Type": "video/mp4" }, body: bytes });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) return fail(String(body.detail || `HTTP ${response.status}`));
+    await chrome.storage.local.set({ lastDub: { stored: "uploaded", dubId: body.dub_id || "", reason: "" } });
+  } catch (error) {
+    await fail(String(error));
   }
 }
 
@@ -343,6 +378,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message?.type) {
     case "ingest":
       ingest(message.payload);
+      break;
+    case "douyin-upload":
+      chrome.storage.local.set({ lastDub: { stored: "sending", dubId: "", reason: "" } }).then(() => uploadDub(message));
       break;
     case "am-i-walker":
       locked(async () => {

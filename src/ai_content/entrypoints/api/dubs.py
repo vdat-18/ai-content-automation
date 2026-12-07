@@ -1,0 +1,218 @@
+"""Dubbing videos of other creators into Vietnamese, with the source kept and shown."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from pathlib import Path
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi.responses import FileResponse
+from loguru import logger
+from pydantic import BaseModel, Field
+
+from ai_content.domains.marketing.products.clips import StitchUnavailable
+from ai_content.domains.marketing.products.dubbing import DubUnavailable
+from ai_content.domains.marketing.products.dubs import DubService
+
+from .dependencies import dub_scope_for, get_dub_service, get_runtime_settings
+
+router = APIRouter(prefix="/api/v1/dubs", tags=["dubs"])
+
+VIDEO_TYPES = {"video/mp4", "video/quicktime", "video/webm"}
+MAX_SOURCE_BYTES = 150 * 1024 * 1024
+# A step runs here, not in the browser, so closing the page does not stop it
+_tasks: set[asyncio.Task[None]] = set()
+
+
+def _media_root() -> Path:
+    return get_runtime_settings().data_root / "media"
+
+
+@router.put("/upload")
+async def upload_source(
+    request: Request,
+    source_url: str = Query(min_length=1, max_length=2000),
+    creator: str = Query(default="", max_length=200),
+    title: str = Query(default="", max_length=400),
+    rights: str = Query(default=""),
+    service: DubService = Depends(get_dub_service),
+) -> dict[str, Any]:
+    """Keep a video and where it came from; the sender confirms they may reuse it."""
+    if rights != "confirmed":
+        raise HTTPException(
+            status_code=422, detail="Confirm that you have the right to reuse this video"
+        )
+    kind = request.headers.get("content-type", "").split(";")[0].strip()
+    if kind not in VIDEO_TYPES:
+        raise HTTPException(status_code=415, detail=f"Use one of {sorted(VIDEO_TYPES)}")
+    content = await request.body()
+    if not content:
+        raise HTTPException(status_code=422, detail="The file is empty")
+    if len(content) > MAX_SOURCE_BYTES:
+        raise HTTPException(status_code=413, detail="The video is larger than 150 MB")
+    try:
+        return await service.create(_media_root(), content, source_url, creator, title)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except DubUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+
+
+@router.get("")
+async def list_dubs(service: DubService = Depends(get_dub_service)) -> list[dict[str, Any]]:
+    return await service.list()
+
+
+async def _existing(service: DubService, dub_id: str) -> dict[str, Any]:
+    record = await service.get(dub_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="No such dub")
+    return record
+
+
+@router.get("/{dub_id}")
+async def get_dub(dub_id: str, service: DubService = Depends(get_dub_service)) -> dict[str, Any]:
+    return await _existing(service, dub_id)
+
+
+class LineEdit(BaseModel):
+    index: int = Field(ge=0)
+    text: str = Field(max_length=2000)
+
+
+class LinesUpdate(BaseModel):
+    lines: list[LineEdit]
+
+
+@router.put("/{dub_id}/lines")
+async def edit_lines(
+    dub_id: str, body: LinesUpdate, service: DubService = Depends(get_dub_service)
+) -> dict[str, Any]:
+    """Change the Vietnamese lines before they are read aloud."""
+    await _existing(service, dub_id)
+    try:
+        record = await service.edit_lines(dub_id, {line.index: line.text for line in body.lines})
+    except (ValueError, DubUnavailable) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    assert record is not None
+    return record
+
+
+async def _background(
+    open_scope: Callable[[], Any],
+    dub_id: str,
+    step: Callable[[DubService], Awaitable[Any]],
+) -> None:
+    try:
+        async with open_scope() as service:
+            await step(service)
+        return
+    except (DubUnavailable, StitchUnavailable) as error:
+        logger.warning("Dub {} stopped: {}", dub_id, str(error)[:500])
+        message = str(error)[:500]
+    except Exception as error:  # noqa: BLE001
+        logger.exception("Dub {} crashed", dub_id)
+        message = str(error)[:300]
+    async with open_scope() as service:
+        await service.mark(dub_id, "failed", message)
+
+
+async def _start(
+    request: Request,
+    service: DubService,
+    dub_id: str,
+    step: Callable[[DubService], Awaitable[Any]],
+) -> dict[str, Any]:
+    record = await _existing(service, dub_id)
+    if record["status"] == "running":
+        raise HTTPException(status_code=409, detail="This video is already being worked on")
+    await service.mark(dub_id, "running", "Starting")
+    task = asyncio.create_task(_background(dub_scope_for(request), dub_id, step))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+    return await _existing(service, dub_id)
+
+
+@router.post("/{dub_id}/translate")
+async def translate(
+    dub_id: str, request: Request, service: DubService = Depends(get_dub_service)
+) -> dict[str, Any]:
+    """Listen to the video and write the Vietnamese lines, in the background."""
+    return await _start(request, service, dub_id, lambda s: s.translate(dub_id, _media_root()))
+
+
+class DubRequest(BaseModel):
+    captions: bool = True
+    music: bool = True
+
+
+@router.post("/{dub_id}/dub")
+async def dub_video(
+    dub_id: str,
+    body: DubRequest,
+    request: Request,
+    service: DubService = Depends(get_dub_service),
+) -> dict[str, Any]:
+    """Read the lines aloud and mix the dubbed video, in the background."""
+    record = await _existing(service, dub_id)
+    if not record["segments"]:
+        raise HTTPException(status_code=409, detail="Translate the video first")
+    return await _start(
+        request,
+        service,
+        dub_id,
+        lambda s: s.dub(dub_id, _media_root(), captions=body.captions, music=body.music),
+    )
+
+
+async def _file(service: DubService, dub_id: str, name: str, kind: str, **options: Any):
+    await _existing(service, dub_id)
+    path = await service.media(_media_root()).fetch(f"dubs/{dub_id}/{name}")
+    if path is None:
+        raise HTTPException(status_code=404, detail="That file is not made yet")
+    return FileResponse(path, media_type=kind, headers={"Cache-Control": "no-cache"}, **options)
+
+
+@router.get("/{dub_id}/source")
+async def source_video(dub_id: str, service: DubService = Depends(get_dub_service)):
+    return await _file(service, dub_id, "source.mp4", "video/mp4")
+
+
+@router.get("/{dub_id}/video")
+async def dubbed_video(
+    dub_id: str, download: bool = False, service: DubService = Depends(get_dub_service)
+):
+    options = {"filename": f"{dub_id}.mp4"} if download else {}
+    return await _file(service, dub_id, "dub.mp4", "video/mp4", **options)
+
+
+@router.get("/{dub_id}/cover")
+async def cover(dub_id: str, service: DubService = Depends(get_dub_service)):
+    return await _file(service, dub_id, "cover.jpg", "image/jpeg")
+
+
+@router.get("/{dub_id}/package")
+async def package(dub_id: str, service: DubService = Depends(get_dub_service)) -> Response:
+    """The video, cover, caption and source in one zip, ready to post."""
+    await _existing(service, dub_id)
+    content = await service.package_zip(dub_id, _media_root())
+    if content is None:
+        raise HTTPException(status_code=404, detail="The video is not made yet")
+    return Response(
+        content,
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{dub_id}.zip"'},
+    )
+
+
+@router.delete("/{dub_id}")
+async def delete_dub(
+    dub_id: str, service: DubService = Depends(get_dub_service)
+) -> dict[str, bool]:
+    record = await _existing(service, dub_id)
+    if record["status"] == "running":
+        raise HTTPException(status_code=409, detail="This video is being worked on right now")
+    await service.remove(dub_id, _media_root())
+    return {"deleted": True}

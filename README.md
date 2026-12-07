@@ -35,6 +35,13 @@ flowchart LR
 The pipeline runs in the background, stores results and the reason it stopped (`product_pipeline_runs`),
 and always resumes from what is already done.
 
+## Dub a video into Vietnamese
+
+A second flow: upload a video you may reuse (or send one from `douyin.com` with the extension), and the app
+transcribes it, writes Vietnamese lines, reads them aloud in step with the picture, adds captions and a
+source credit, and gives you a zip to post. You confirm the right to reuse the video, the source address is
+required, and the backend never downloads from other sites. See [docs/dub-pipeline.md](docs/dub-pipeline.md).
+
 ## Quick start
 
 Requirements: Python 3.11+, [uv](https://docs.astral.sh/uv/), Node + pnpm, ffmpeg, and a PostgreSQL
@@ -91,6 +98,7 @@ throwaway stack to prove it works. `deploy/systemd/` has a daily timer for a ser
 
 - Use a person's face only with their consent. The dashboard asks you to confirm you have the rights.
 - Label AI-generated content as TikTok requires.
+- Dubbing: crediting a source is not a licence. Dub only videos you own, that are licensed for reuse, or whose creator agreed.
 - The extension collects pages from TikTok Shop and Pinterest while you are logged in. Check their terms
   of service before you use it. You are responsible for how you use it.
 - Check your music and voice files for licensing. Confirm the licence of `config/default_bgm.wav` and of any voice files you add.
@@ -121,6 +129,7 @@ After editing `baml_src/`, regenerate the client with `uv run baml-cli generate`
 ## Docs
 
 - [docs/video-ads-pipeline.md](docs/video-ads-pipeline.md): original design of the image → clip → video flow.
+- [docs/dub-pipeline.md](docs/dub-pipeline.md): dubbing a video into Vietnamese, with the source credited.
 - [docs/model-limits.md](docs/model-limits.md): measured limits of the image, video and voice models.
 - [docs/reference-corpus-and-content-plan.md](docs/reference-corpus-and-content-plan.md): the reference image library and the plan for several contents per product.
 - [frontend/DEVELOPMENT.md](frontend/DEVELOPMENT.md), [extension/README.md](extension/README.md)

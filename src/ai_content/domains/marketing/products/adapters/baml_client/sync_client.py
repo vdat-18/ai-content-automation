@@ -220,6 +220,34 @@ class BamlSyncClient:
                 "line": line,"max_words": max_words,"rules": rules,
             })
             return typing.cast(types.ShortenedLine, __result__.cast_to(types, types, stream_types, False, __runtime__))
+    def TranslateDub(self, segments_json: str,source_language: str,
+        baml_options: BamlCallOptions = {},
+    ) -> types.DubTranslation:
+        # Check if on_tick is provided
+        if 'on_tick' in baml_options:
+            __stream__ = self.stream.TranslateDub(segments_json=segments_json,source_language=source_language,
+                baml_options=baml_options)
+            return __stream__.get_final_response()
+        else:
+            # Original non-streaming code
+            __result__ = self.__options.merge_options(baml_options).call_function_sync(function_name="TranslateDub", args={
+                "segments_json": segments_json,"source_language": source_language,
+            })
+            return typing.cast(types.DubTranslation, __result__.cast_to(types, types, stream_types, False, __runtime__))
+    def WriteDubPost(self, script: str,credit: str,
+        baml_options: BamlCallOptions = {},
+    ) -> types.DubPost:
+        # Check if on_tick is provided
+        if 'on_tick' in baml_options:
+            __stream__ = self.stream.WriteDubPost(script=script,credit=credit,
+                baml_options=baml_options)
+            return __stream__.get_final_response()
+        else:
+            # Original non-streaming code
+            __result__ = self.__options.merge_options(baml_options).call_function_sync(function_name="WriteDubPost", args={
+                "script": script,"credit": credit,
+            })
+            return typing.cast(types.DubPost, __result__.cast_to(types, types, stream_types, False, __runtime__))
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> types.PostingPackage:
@@ -351,6 +379,30 @@ class BamlStreamClient:
           lambda x: typing.cast(types.ShortenedLine, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
+    def TranslateDub(self, segments_json: str,source_language: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.BamlSyncStream[stream_types.DubTranslation, types.DubTranslation]:
+        __ctx__, __result__ = self.__options.merge_options(baml_options).create_sync_stream(function_name="TranslateDub", args={
+            "segments_json": segments_json,"source_language": source_language,
+        })
+        return baml_py.BamlSyncStream[stream_types.DubTranslation, types.DubTranslation](
+          __result__,
+          lambda x: typing.cast(stream_types.DubTranslation, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.DubTranslation, x.cast_to(types, types, stream_types, False, __runtime__)),
+          __ctx__,
+        )
+    def WriteDubPost(self, script: str,credit: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.BamlSyncStream[stream_types.DubPost, types.DubPost]:
+        __ctx__, __result__ = self.__options.merge_options(baml_options).create_sync_stream(function_name="WriteDubPost", args={
+            "script": script,"credit": credit,
+        })
+        return baml_py.BamlSyncStream[stream_types.DubPost, types.DubPost](
+          __result__,
+          lambda x: typing.cast(stream_types.DubPost, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.DubPost, x.cast_to(types, types, stream_types, False, __runtime__)),
+          __ctx__,
+        )
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> baml_py.BamlSyncStream[stream_types.PostingPackage, types.PostingPackage]:
@@ -434,6 +486,20 @@ class BamlHttpRequestClient:
             "line": line,"max_words": max_words,"rules": rules,
         }, mode="request")
         return __result__
+    def TranslateDub(self, segments_json: str,source_language: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="TranslateDub", args={
+            "segments_json": segments_json,"source_language": source_language,
+        }, mode="request")
+        return __result__
+    def WriteDubPost(self, script: str,credit: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="WriteDubPost", args={
+            "script": script,"credit": credit,
+        }, mode="request")
+        return __result__
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> baml_py.baml_py.HTTPRequest:
@@ -510,6 +576,20 @@ class BamlHttpStreamRequestClient:
     ) -> baml_py.baml_py.HTTPRequest:
         __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="ShortenVoiceover", args={
             "line": line,"max_words": max_words,"rules": rules,
+        }, mode="stream")
+        return __result__
+    def TranslateDub(self, segments_json: str,source_language: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="TranslateDub", args={
+            "segments_json": segments_json,"source_language": source_language,
+        }, mode="stream")
+        return __result__
+    def WriteDubPost(self, script: str,credit: str,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="WriteDubPost", args={
+            "script": script,"credit": credit,
         }, mode="stream")
         return __result__
     def WritePostingPackage(self, product_json: str,brief_json: str,

@@ -20,6 +20,8 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 from ai_content.domains.marketing.products.briefing import ContentBriefWriter
 from ai_content.domains.marketing.products.clip_check import ClipChecker
 from ai_content.domains.marketing.products.clips import VideoClient
+from ai_content.domains.marketing.products.dubbing import DubModel
+from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.embedding import ImageEmbedder
 from ai_content.domains.marketing.products.image_review import ReferenceImageReviewer
 from ai_content.domains.marketing.products.keyframe_check import KeyframeChecker
@@ -151,6 +153,7 @@ async def _interrupt_unfinished_runs(container: PostgresRuntimeContainer) -> Non
     """A run cut off by a restart is no longer running: say so instead of showing nothing."""
     try:
         await container.product_repository.interrupt_runs()
+        await container.dub_repository.interrupt_runs()
     except Exception as error:  # noqa: BLE001
         logger.warning("Could not mark the unfinished runs as interrupted: {}", error)
 
@@ -426,6 +429,41 @@ def _ad_analyzer(settings: ApiRuntimeSettings) -> AdAnalyzer | None:
         model=settings.review_model,
         model_dir=settings.data_root / "whisper",
     )
+
+
+def _dub_model(settings: ApiRuntimeSettings) -> DubModel | None:
+    if not settings.screening_api_key:
+        return None
+    return DubModel.from_settings(
+        base_url=settings.screening_base_url,
+        api_key=settings.screening_api_key,
+        model=settings.writer_model,
+    )
+
+
+@asynccontextmanager
+async def dub_scope(postgres: Any) -> AsyncIterator[DubService]:
+    """Open the dub service, in a request or in a background task."""
+    settings = get_runtime_settings()
+    yield DubService(
+        postgres.dub_repository,
+        _dub_model(settings),
+        _speech_client(settings),
+        _voice_shortener(settings),
+        _remote_media(settings),
+        AIUsageTracker(postgres.ai_usage_repository),
+    )
+
+
+def dub_scope_for(request: Request):
+    """A scope that stays usable after the request that asked for it has ended."""
+    postgres = _postgres_runtime(request)
+    return lambda: dub_scope(postgres)
+
+
+async def get_dub_service(request: Request) -> AsyncIterator[DubService]:
+    async with dub_scope(_postgres_runtime(request)) as service:
+        yield service
 
 
 @asynccontextmanager

@@ -140,6 +140,23 @@ product_events = Table(
 )
 Index("ix_product_events_product", product_events.c.product_id, product_events.c.id)
 
+dub_projects = Table(
+    "dub_projects",
+    metadata,
+    Column("dub_id", Text, primary_key=True),
+    Column("status", Text, nullable=False),
+    Column("message", Text, nullable=False, server_default=sql_text("''")),
+    Column("source_url", Text, nullable=False),
+    Column("creator", Text, nullable=False, server_default=sql_text("''")),
+    Column("title", Text, nullable=False, server_default=sql_text("''")),
+    Column("source_language", Text),
+    Column("seconds", Integer),
+    Column("segments", JSONB),
+    Column("package", JSONB),
+    *_timestamps(),
+    schema="marketing",
+)
+
 reference_images = Table(
     "reference_images",
     metadata,
@@ -346,6 +363,7 @@ __all__ = [
     "product_events",
     "product_keyframes",
     "product_pipeline_runs",
+    "dub_projects",
     "reference_images",
     "reference_profiles",
     "reference_searches",

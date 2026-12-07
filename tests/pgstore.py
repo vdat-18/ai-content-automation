@@ -12,6 +12,7 @@ from sqlalchemy.pool import NullPool
 from ai_content.domains.marketing.creative_knowledge.repositories import (
     PostgresCreativeKnowledgeRepository,
 )
+from ai_content.domains.marketing.products.dub_repository import PostgresDubRepository
 from ai_content.domains.marketing.products.repositories import PostgresProductRepository
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import PostgresAIUsageRepository
@@ -60,6 +61,10 @@ def product_repository() -> PostgresProductRepository:
 
 def knowledge_repository() -> PostgresCreativeKnowledgeRepository:
     return PostgresCreativeKnowledgeRepository(_engine())
+
+
+def dub_repository() -> PostgresDubRepository:
+    return PostgresDubRepository(_engine())
 
 
 def usage_repository() -> PostgresAIUsageRepository:

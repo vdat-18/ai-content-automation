@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Bell, Film, Home, Menu, Moon, Package, Sparkles, Sun } from "lucide-react";
+import { Bell, Film, Home, Menu, Mic, Moon, Package, Sparkles, Sun } from "lucide-react";
 import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useNotifications } from "../hooks/useNotifications";
@@ -11,6 +11,7 @@ const NAV = [
   { to: "/", label: "Home", icon: Home, end: true },
   { to: "/products", label: "Products", icon: Package, end: false },
   { to: "/videos", label: "My videos", icon: Film, end: false },
+  { to: "/dub", label: "Dub video", icon: Mic, end: false },
   { to: "/memory", label: "AI memory", icon: Sparkles, end: false },
 ];
 
