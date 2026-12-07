@@ -2054,7 +2054,9 @@ class ProductCatalogService:
         rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
         written = await self._hook_writer.write(detail, record["brief"], line, rules.text)
         await self._count_call(product_id, "hooks", "llm", self._hook_writer)
-        hooks = usable_hooks(written or [], product_facts(detail), self._flagged_words, line)
+        if written is None:
+            raise KeyframeUnavailable("The AI model did not answer; try again in a little while")
+        hooks = usable_hooks(written, product_facts(detail), self._flagged_words, line)
         if not hooks:
             raise KeyframeUnavailable(
                 "No hook passed the checks (7 words or fewer, no flagged words, no number the "

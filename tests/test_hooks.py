@@ -106,6 +106,9 @@ async def test_hooks_are_saved_listed_replaced_and_need_the_model(tmp_path: Path
     writer.hooks = [_hook("Áo tốt nhất")]
     with pytest.raises(KeyframeUnavailable, match="No hook passed"):
         await service.write_hooks(PRODUCT_ID, tmp_path)
+    writer.hooks = None  # the model did not answer
+    with pytest.raises(KeyframeUnavailable, match="did not answer"):
+        await service.write_hooks(PRODUCT_ID, tmp_path)
     unset = await _service(None)
     with pytest.raises(KeyframeUnavailable, match="not configured"):
         await unset.write_hooks(PRODUCT_ID, tmp_path)
