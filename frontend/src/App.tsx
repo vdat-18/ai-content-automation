@@ -9,6 +9,7 @@ const VideosPage = lazy(() => import("./pages/Videos").then((module) => ({ defau
 const DubPage = lazy(() => import("./pages/Dub").then((module) => ({ default: module.DubPage })));
 const StudioPage = lazy(() => import("./pages/Studio").then((module) => ({ default: module.StudioPage })));
 const MemoryPage = lazy(() => import("./pages/Memory").then((module) => ({ default: module.MemoryPage })));
+const SamplesPage = lazy(() => import("./pages/Samples").then((module) => ({ default: module.SamplesPage })));
 const NotificationsPage = lazy(() => import("./pages/Notifications").then((module) => ({ default: module.NotificationsPage })));
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
           <Route path="dub" element={<DubPage />} />
           <Route path="dub/:dubId" element={<DubPage />} />
           <Route path="studio/:productId" element={<StudioPage />} />
+          <Route path="samples" element={<SamplesPage />} />
           <Route path="memory" element={<MemoryPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           {/* links from the old dashboard keep working */}

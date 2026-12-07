@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Date,
     DateTime,
     Index,
     Integer,
@@ -157,6 +158,29 @@ dub_projects = Table(
     *_timestamps(),
     schema="marketing",
 )
+
+product_samples = Table(
+    "product_samples",
+    metadata,
+    Column("sample_id", Text, primary_key=True),
+    # A captured product, checked when a sample is added; products are hidden, never deleted
+    Column("product_id", Text, nullable=False),
+    Column("requested_on", Date, nullable=False),
+    Column("received_on", Date),
+    Column("post_by", Date),
+    Column("collaboration", Text, nullable=False, server_default=sql_text("'open'")),
+    Column("commission_rate", Numeric(5, 2)),
+    Column("status", Text, nullable=False, server_default=sql_text("'requested'")),
+    Column("posted_on", Date),
+    Column("note", Text, nullable=False, server_default=sql_text("''")),
+    *_timestamps(),
+    CheckConstraint("collaboration IN ('open', 'target')", name="valid_collaboration"),
+    CheckConstraint(
+        "status IN ('requested', 'received', 'posted', 'cancelled')", name="valid_status"
+    ),
+    schema="marketing",
+)
+Index("ix_product_samples_product", product_samples.c.product_id)
 
 reference_images = Table(
     "reference_images",
@@ -365,6 +389,7 @@ __all__ = [
     "product_keyframes",
     "product_pipeline_runs",
     "dub_projects",
+    "product_samples",
     "reference_images",
     "reference_profiles",
     "reference_searches",
