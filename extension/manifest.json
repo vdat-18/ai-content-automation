@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AIC Collector (research)",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Captures product and review data from pages in your own Chrome and sends it to a local collector, and sends a Douyin video you are watching to the Dub page. Pauses for you at any security check or login.",
   "permissions": [
     "storage",
@@ -15,7 +15,10 @@
     "http://127.0.0.1:8000/*",
     "https://www.douyin.com/*",
     "https://*.douyinvod.com/*",
-    "https://*.douyincdn.com/*"
+    "https://*.douyincdn.com/*",
+    "https://*.fastmoss.com/*",
+    "https://*.kalodata.com/*",
+    "https://ads.tiktok.com/business/creativecenter/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -53,6 +56,19 @@
       ],
       "js": [
         "studio.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.fastmoss.com/*",
+        "https://*.kalodata.com/*",
+        "https://ads.tiktok.com/business/creativecenter/*",
+        "https://www.tiktok.com/inspiration*",
+        "https://www.tiktok.com/tiktokstudio/inspiration*"
+      ],
+      "js": [
+        "trends.js"
       ],
       "run_at": "document_idle"
     },

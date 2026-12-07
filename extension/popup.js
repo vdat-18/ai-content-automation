@@ -181,6 +181,37 @@ document.getElementById("studio-send").addEventListener("click", () => {
     });
   });
 });
+const TRENDS_API = "http://127.0.0.1:8000/api/v1/trends/capture";
+document.getElementById("trends-send").addEventListener("click", () => {
+  const note = document.getElementById("trends-note");
+  chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+    const tab = tabs[0];
+    if (!tab?.id) return;
+    chrome.tabs.sendMessage(tab.id, { type: "trends-read" }, async (found) => {
+      if (chrome.runtime.lastError || !found) {
+        note.textContent = "Open a FastMoss, Kalodata, Creative Center or Search Insights page (reload it with F5 if it was open before), then try again.";
+        return;
+      }
+      if (!found.ok) {
+        note.textContent = found.reason;
+        return;
+      }
+      note.textContent = "Sending...";
+      try {
+        const response = await fetch(TRENDS_API, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ source: found.source, page_url: found.pageUrl, products: found.products, keywords: found.keywords }),
+        });
+        const report = await response.json();
+        if (!response.ok) note.textContent = `Not saved: ${typeof report.detail === "string" ? report.detail : response.status}`;
+        else note.textContent = `Saved ${report.products} products (${report.matched} already collected) and ${report.keywords} keywords or topics. See the Trends page.`;
+      } catch (error) {
+        note.textContent = `Could not reach the API: ${error}`;
+      }
+    });
+  });
+});
 document.getElementById("capture").addEventListener("click", () => {
   chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
     if (tabs[0]?.id) sendToTab(tabs[0].id, { type: "capture-now" });

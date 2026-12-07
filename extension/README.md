@@ -45,3 +45,18 @@ on the Results page first; it is found by the video id in its address. See `docs
 
 - The parser was written against a hand-written page (`tests/fixtures/studio-analytics.html`), not the live
   site; TikTok Studio changes its pages, so expect to adjust `studio.js`.
+
+## Send trends to the tool
+
+Open a product list or product page on FastMoss or Kalodata, trending hashtags or keyword insights in
+TikTok Creative Center, or Creator Search Insights (`www.tiktok.com/inspiration`), wait for the rows to
+load and press "Send these trends to the tool". `trends.js` reads only the rows the page shows (only when
+you press the button, never by itself) and sends them with the page address to
+`POST /api/v1/trends/capture`. The Trends page ranks the products by an opportunity score with its
+formula shown. See `docs/trend-signals.md`.
+
+- Each site has its own parser in `trends.js`; they were written against hand-written pages
+  (`tests/fixtures/fastmoss-*.html`, `kalodata-products.html`, `creative-center-*.html`,
+  `search-insights.html`), not the live sites. Their column names and layouts are guesses and will break
+  when the sites change, so expect to adjust `trends.js`.
+- The numbers of FastMoss and Kalodata are estimates.

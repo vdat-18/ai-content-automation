@@ -265,6 +265,57 @@ post_metrics = Table(
 )
 Index("ix_post_metrics_post", post_metrics.c.post_id, post_metrics.c.captured_at)
 
+# Rows the extension read from a product research tool or a TikTok trend page, as the page showed
+# them (raw) and as numbers; the tools' numbers are estimates
+trend_signals = Table(
+    "trend_signals",
+    metadata,
+    Column("signal_id", Text, primary_key=True),
+    Column("kind", Text, nullable=False),  # product or keyword
+    Column("source", Text, nullable=False),
+    Column("captured_at", DateTime(timezone=True), nullable=False),
+    Column("page_url", Text, nullable=False),
+    Column("name", Text, nullable=False, server_default=sql_text("''")),
+    Column("url", Text),
+    # The TikTok Shop product id from the row's links, matched to collected products when read
+    Column("product_ref", Text),
+    Column("price", Numeric(16, 2)),
+    Column("commission_rate", Numeric(6, 2)),
+    Column("sales_7d", BigInteger),
+    Column("sales_30d", BigInteger),
+    Column("growth_rate", Numeric(12, 2)),
+    Column("videos", BigInteger),
+    Column("creators", BigInteger),
+    Column("livestreams", BigInteger),
+    Column("free_sample", Boolean),
+    # hashtag, keyword or topic
+    Column("keyword_kind", Text),
+    Column("popularity", Text),
+    Column("popularity_change", Numeric(12, 2)),
+    Column("posts", BigInteger),
+    Column("content_gap", Boolean),
+    Column("raw", JSONB, nullable=False),
+    Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
+    CheckConstraint("kind IN ('product', 'keyword')", name="valid_kind"),
+    CheckConstraint(
+        "source IN ('fastmoss', 'kalodata', 'creative_center', 'search_insights')",
+        name="valid_source",
+    ),
+    schema="marketing",
+)
+Index("ix_trend_signals_kind", trend_signals.c.kind, trend_signals.c.captured_at)
+Index("ix_trend_signals_product_ref", trend_signals.c.product_ref)
+
+# The user's weights of the opportunity score: one row
+trend_settings = Table(
+    "trend_settings",
+    metadata,
+    Column("settings_id", Text, primary_key=True),
+    Column("settings", JSONB, nullable=False),
+    *_timestamps(),
+    schema="marketing",
+)
+
 reference_images = Table(
     "reference_images",
     metadata,
@@ -475,6 +526,8 @@ __all__ = [
     "product_samples",
     "published_posts",
     "post_metrics",
+    "trend_signals",
+    "trend_settings",
     "reference_images",
     "reference_profiles",
     "reference_searches",

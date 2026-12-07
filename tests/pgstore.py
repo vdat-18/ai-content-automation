@@ -19,6 +19,7 @@ from ai_content.domains.marketing.products.originality_repository import (
 from ai_content.domains.marketing.products.repositories import PostgresProductRepository
 from ai_content.domains.marketing.products.result_repository import PostgresResultRepository
 from ai_content.domains.marketing.products.sample_repository import PostgresSampleRepository
+from ai_content.domains.marketing.products.trend_repository import PostgresTrendRepository
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import PostgresAIUsageRepository
 from ai_content.platform.database import Database
@@ -82,6 +83,10 @@ def originality_repository() -> PostgresOriginalityRepository:
 
 def result_repository() -> PostgresResultRepository:
     return PostgresResultRepository(_engine())
+
+
+def trend_repository() -> PostgresTrendRepository:
+    return PostgresTrendRepository(_engine())
 
 
 def usage_repository() -> PostgresAIUsageRepository:

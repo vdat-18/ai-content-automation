@@ -47,6 +47,7 @@ from ai_content.domains.marketing.products.shortening import VoiceShortener
 from ai_content.domains.marketing.products.shot_alignment import ShotAligner
 from ai_content.domains.marketing.products.speech import SpeechClient
 from ai_content.domains.marketing.products.text_embedding import TextEmbedder
+from ai_content.domains.marketing.products.trends import TrendService
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import (
     AIUsageRepository,
@@ -572,3 +573,7 @@ async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
         _postgres_runtime(request).result_repository,
         MediaStore(settings.data_root / "media", _remote_media(settings)),
     )
+
+
+async def get_trend_service(request: Request) -> AsyncIterator[TrendService]:
+    yield TrendService(_postgres_runtime(request).trend_repository)
