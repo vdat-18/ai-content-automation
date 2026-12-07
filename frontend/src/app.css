@@ -222,6 +222,9 @@ img { max-width: 100%; }
 .finish .right { flex: 999 1 420px; min-width: 0; display: flex; flex-direction: column; gap: 22px; }
 .caption-box { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border-radius: 12px; background: var(--bg); }
 .caption-box p { flex: 1; }
+.table { width: 100%; border-collapse: collapse; }
+.table th, .table td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.table th { font-size: 13px; color: var(--muted); font-weight: 600; }
 .shot-edit { display: grid; grid-template-columns: 120px 1fr; gap: 16px; padding: 16px; }
 .shot-edit img { width: 120px; aspect-ratio: 9 / 16; object-fit: cover; border-radius: 10px; background: var(--soft); cursor: zoom-in; }
 .shot-edit img.ref-thumb { width: 72px; aspect-ratio: 1; cursor: pointer; }

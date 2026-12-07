@@ -20,6 +20,7 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 from ai_content.domains.marketing.products.briefing import ContentBriefWriter
 from ai_content.domains.marketing.products.clip_check import ClipChecker
 from ai_content.domains.marketing.products.clips import VideoClient
+from ai_content.domains.marketing.products.costs import load_prices
 from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel
 from ai_content.domains.marketing.products.dubs import DubService
@@ -517,6 +518,7 @@ async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogSe
         flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
         hook_writer=_hook_writer(settings),
         review_miner=_review_miner(settings),
+        prices=load_prices(settings.config_dir / "model_prices.json"),
     )
 
 

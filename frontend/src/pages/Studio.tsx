@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Empty, ErrorNote, Skeleton } from "../components/ui";
 import { useBrief, useKeyframes, usePipeline, useProducts, useSelections, useVideoInfo } from "../hooks/useStudio";
-import { doneSteps, friendlyStep, productOf, STEPS, suggestedStep, type StepId } from "../lib/studio";
+import { doneSteps, friendlyStep, productOf, runBusy, STEPS, suggestedStep, type StepId } from "../lib/studio";
 import { FinishStep } from "./studio/FinishStep";
 import { PhotoPost } from "./studio/PhotoPost";
 import { IdeaStep } from "./studio/IdeaStep";
@@ -18,8 +18,8 @@ export function StudioPage() {
   const products = useProducts();
   const selections = useSelections();
   const pipeline = usePipeline(productId);
-  const brief = useBrief(productId, pipeline.data?.status === "running");
-  const running = pipeline.data?.status === "running";
+  const running = runBusy(pipeline.data);
+  const brief = useBrief(productId, running);
   const keyframes = useKeyframes(productId, !!brief.data, running);
   const video = useVideoInfo(productId);
   // When a run ends, pull in everything it made.

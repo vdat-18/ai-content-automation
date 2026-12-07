@@ -16,6 +16,7 @@ export function friendlyStep(step: string): string {
   if (text.includes("voice")) return "Recording the voice-over";
   if (text.includes("stitching")) return "Putting the video together";
   if (text.includes("caption")) return "Writing the caption";
+  if (text.includes("free slot")) return "Waiting its turn in the batch";
   return "Getting started";
 }
 
@@ -46,3 +47,6 @@ export const newProjectId = (productId: string) => `${productId}-v${Date.now().t
 
 export const toNumber = (value: number | string | null | undefined) => Number(String(value ?? 0).replace(/[.,]/g, "")) || 0;
 export const vnd = (value: string | null | undefined) => (value ? `${toNumber(value).toLocaleString("en-US")} ₫` : "");
+
+/** A run that is going on or waiting in the batch queue for a free slot. */
+export const runBusy = (run: { status: string } | undefined) => run?.status === "running" || run?.status === "queued";

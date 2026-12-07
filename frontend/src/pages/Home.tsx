@@ -3,7 +3,7 @@ import { Film, Plus, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import { PageHead, Skeleton, Spinner } from "../components/ui";
 import { API, useBriefs, useKeyframes, useOutputs, usePipeline, useProducts, useVideoInfo } from "../hooks/useStudio";
-import { friendlyStep, imagesApproved, productOf, runStopped } from "../lib/studio";
+import { friendlyStep, imagesApproved, productOf, runBusy, runStopped } from "../lib/studio";
 import { pilotApi } from "../services/pilotApi";
 import type { BriefRecord, OutputItem, Product } from "../types/studio";
 
@@ -64,7 +64,7 @@ function WorkCard({ record, product }: { record: BriefRecord; product: Product |
   const pipeline = usePipeline(record.product_id);
   const keyframes = useKeyframes(record.product_id);
   const video = useVideoInfo(record.product_id);
-  const running = pipeline.data?.status === "running";
+  const running = runBusy(pipeline.data);
   const frames = keyframes.data ?? [];
   const total = record.brief.shots?.length ?? 0;
   const approved = frames.filter((frame) => frame.status === "approved").length;

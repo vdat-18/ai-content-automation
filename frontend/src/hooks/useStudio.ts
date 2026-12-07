@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { runBusy } from "../lib/studio";
 import { ApiError, getJson, postJson } from "../services/http";
 import type { BriefRecord, Clip, Keyframe, OutputItem, Persona, PipelineRun, Product, RunEvent, VideoInfo } from "../types/studio";
 
@@ -37,7 +38,7 @@ export const usePipeline = (productId: string) =>
   useQuery({
     queryKey: ["pipeline", productId],
     queryFn: ({ signal }) => getJson<PipelineRun>(`${API}/${productId}/pipeline`, signal),
-    refetchInterval: (query) => (query.state.data?.status === "running" ? 2000 : false),
+    refetchInterval: (query) => (runBusy(query.state.data) ? 2000 : false),
   });
 
 export const useKeyframes = (productId: string, enabled = true, live = false) =>

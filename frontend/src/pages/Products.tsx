@@ -1,12 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Chrome, Download, Package, Search, ShoppingBag, Sparkles, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { API, useBriefs, useProducts } from "../hooks/useStudio";
 import { newProjectId, productOf, toNumber, vnd } from "../lib/studio";
 import { deleteJson, getJson, postJson } from "../services/http";
-import type { Product } from "../types/studio";
+import type { BatchResult, Product } from "../types/studio";
 
 const SORTS = {
   sold: (product: Product) => toNumber(product.sold_count),
@@ -20,6 +20,7 @@ export function ProductsPage() {
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SortKey>("sold");
   const [category, setCategory] = useState("");
+  const [picked, setPicked] = useState<string[]>([]);
   const products = useProducts();
   const briefs = useBriefs();
   const refresh = () => {
@@ -44,6 +45,17 @@ export function ProductsPage() {
     queryFn: ({ signal }) => getJson<string[]>(`${API}/queue?limit=100000`, signal),
     refetchInterval: 15000,
   });
+  const batch = useMutation({
+    // each picked product starts a new video; the suffix keeps two videos started together apart
+    mutationFn: () => postJson<BatchResult[]>(`${API}/batch`, { product_ids: picked.map((id, index) => `${id}-v${(Date.now() + index).toString(36)}`) }),
+    onSuccess: () => {
+      setPicked([]);
+      void client.invalidateQueries({ queryKey: ["briefs"] });
+      refresh();
+    },
+  });
+  const togglePick = (productId: string) =>
+    setPicked((current) => (current.includes(productId) ? current.filter((id) => id !== productId) : current.length < 20 ? [...current, productId] : current));
   const media = useMutation({ mutationFn: () => postJson<{ downloaded: number }>(`${API}/media/download`) });
 
   const rows = useMemo(() => {
@@ -72,7 +84,22 @@ export function ProductsPage() {
         text="Products you collected from TikTok Shop. Pick one and make a video."
         actions={<a className="btn" href={`${API}/export?format=xlsx`}><Download size={16} aria-hidden="true" />Download Excel</a>}
       />
-      <ErrorNote error={start.error ?? remove.error} />
+      <ErrorNote error={start.error ?? remove.error ?? batch.error} />
+      {(picked.length > 0 || batch.data) && (
+        <div className="notice row" role="status" style={{ justifyContent: "space-between" }}>
+          {picked.length > 0 ? (
+            <>
+              <span>{`${picked.length} picked. Each gets a script and a first image to review; 2 are made at a time.`}</span>
+              <span className="row">
+                <button className="btn btn-sm" onClick={() => setPicked([])}>Clear</button>
+                <button className="btn btn-primary btn-sm" disabled={batch.isPending} onClick={() => batch.mutate()}>{batch.isPending ? "Starting…" : `Start ${picked.length} videos`}</button>
+              </span>
+            </>
+          ) : (
+            <span>{`${batch.data?.filter((item) => item.status === "queued").length ?? 0} videos started. `}<Link to="/videos">Follow them in My videos</Link></span>
+          )}
+        </div>
+      )}
 
       {products.data.length > 0 && (
         <div className="toolbar">
@@ -116,6 +143,10 @@ export function ProductsPage() {
                   <a className="title" href={product.url.split("?")[0]} target="_blank" rel="noreferrer" title={product.title ?? ""}>{product.title}</a>
                   <span className="muted small">{product.seller?.name || "Unknown shop"}</span>
                   <span className="small">{`${toNumber(product.sold_count).toLocaleString("en-US")} sold`}{product.rating ? ` · ★ ${product.rating}` : ""}</span>
+                  <label className="row small" style={{ gap: 6 }}>
+                    <input type="checkbox" checked={picked.includes(product.product_id)} onChange={() => togglePick(product.product_id)} />
+                    Pick for a batch
+                  </label>
                   <div className="foot">
                     <button className="btn btn-primary btn-block" disabled={start.isPending} onClick={() => start.mutate(product.product_id)}>
                       <Sparkles size={16} aria-hidden="true" />{hasVideoWork ? "Make another video" : "Make a video"}

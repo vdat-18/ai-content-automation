@@ -1,0 +1,8 @@
+{
+  "description": "Price per paid request, by the backend the usage ledger records (image, video, tts, llm), as measured in docs/model-limits.md. A backend without a price is shown as unpriced, never guessed. Change this file when the provider or a model changes.",
+  "currency": "VND",
+  "per_request": {
+    "video": 999,
+    "tts": 20
+  }
+}

@@ -6,14 +6,14 @@ import asyncio
 import json
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 from loguru import logger
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from ai_content.domains.marketing.creative_knowledge.models import (
     KnowledgeAuthority,
@@ -29,6 +29,7 @@ from ai_content.domains.marketing.products.pipeline import (
     run_pipeline,
 )
 from ai_content.domains.marketing.products.posting import PostingPackageError
+from ai_content.domains.marketing.products.projects import product_of
 from ai_content.domains.marketing.products.references import (
     ProfileGenerationError,
     ReferenceProfile,
@@ -536,7 +537,7 @@ async def start_pipeline(
     """Run every stage in the background: brief, person, images, clips, voice, video, post."""
     if await service.detail(product_id) is None:
         raise HTTPException(status_code=404, detail="Product not captured")
-    if _pipeline_runs.get(product_id, {}).get("status") == "running":
+    if _pipeline_runs.get(product_id, {}).get("status") in _BUSY:
         raise HTTPException(status_code=409, detail="This product is already being made")
     _pipeline_runs[product_id] = {
         "status": "running",
@@ -558,6 +559,75 @@ async def start_pipeline(
     return _pipeline_runs[product_id]
 
 
+BATCH_RUNS = 2  # videos a batch makes at the same time; the image and video providers are slow
+BATCH_MAX = 20
+_BUSY = ("running", "queued")
+_batch_slots = asyncio.Semaphore(BATCH_RUNS)
+
+
+class BatchRequest(BaseModel):
+    product_ids: list[Annotated[str, StringConstraints(pattern=r"^[\w-]{1,64}$")]] = Field(
+        min_length=1, max_length=BATCH_MAX
+    )
+    video_seconds: Literal[15, 30, 45, 60, 75, 90] = 60
+
+
+async def _queued_run(
+    open_scope: Any,
+    product_id: str,
+    body: PipelineRequest,
+    media_root: Path,
+    open_notifications: Any,
+) -> None:
+    async with _batch_slots:
+        _pipeline_runs[product_id].update(status="running", step="Starting automated creation")
+        async with open_scope() as service:
+            await service.save_run(product_id, "running", "")
+        await _run_pipeline(open_scope, product_id, body, media_root, open_notifications)
+
+
+@router.post("/batch")
+async def start_batch(
+    body: BatchRequest,
+    request: Request,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> list[dict[str, str]]:
+    """Take several videos one step further each, at most BATCH_RUNS at a time.
+
+    Each runs what the studio's next button would (the script and first image, the other scenes,
+    or the video) and stops where a person must look; one waiting for a review is skipped.
+    A new id (a product, or a product with a new video suffix) starts a new video.
+    """
+    results = []
+    for product_id in dict.fromkeys(body.product_ids):
+        if _pipeline_runs.get(product_id, {}).get("status") in _BUSY:
+            results.append({"product_id": product_id, "status": "skipped",
+                            "message": "Already being made"})  # fmt: skip
+            continue
+        stage, reason = await service.next_stage(product_id, _media_root())
+        if stage is None:
+            results.append({"product_id": product_id, "status": "skipped", "message": reason})
+            continue
+        if await service.get_brief(product_id) is None:
+            await service.select(product_of(product_id))  # as the products page does
+        _pipeline_runs[product_id] = {"status": "queued", "step": "Waiting for a free slot",
+                                      "message": ""}  # fmt: skip
+        await service.save_run(product_id, "queued", "")
+        task = asyncio.create_task(
+            _queued_run(
+                product_catalog_scope_for(request),
+                product_id,
+                PipelineRequest(until=stage, video_seconds=body.video_seconds),
+                _media_root(),
+                notification_scope_for(request),
+            )
+        )
+        _pipeline_tasks.add(task)
+        task.add_done_callback(_pipeline_tasks.discard)
+        results.append({"product_id": product_id, "status": "queued", "message": stage})
+    return results
+
+
 @router.get("/{product_id}/pipeline")
 async def pipeline_status(product_id: str, request: Request) -> dict[str, str]:
     """The run in progress, else how the last one ended (it survives a restart).
@@ -577,6 +647,14 @@ async def list_outputs(
 ) -> list[dict[str, Any]]:
     """The finished videos."""
     return await service.list_outputs(_media_root())
+
+
+@router.get("/costs")
+async def cost_ledgers(
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> list[dict[str, Any]]:
+    """What each video cost so far: paid calls by step, the known prices, what was remade."""
+    return await service.cost_ledgers(_media_root())
 
 
 @router.get("/export")

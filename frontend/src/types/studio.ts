@@ -10,6 +10,9 @@ export type Shot = {
 export type ReviewTheme = { kind: string; label: string; quotes: string[]; mentions: number; angle: string; hook: string; flags: string[] };
 export type ReviewInsights = { mined_at: string; reviews: number; themes: ReviewTheme[] };
 export type PhotoPostInfo = { made_at: string; slides: number; flagged: string[] };
+export type BatchResult = { product_id: string; status: "queued" | "skipped"; message: string };
+export type CostStep = { backend: string; requests: number; failed: number; vnd: number | null };
+export type CostLedger = { product_id: string; title: string | null; finished: boolean; steps: Record<string, CostStep>; vnd: number; unpriced_requests: number; remade: Record<string, number> };
 export type HookOption = { id: string; angle: string; text: string; built: boolean };
 export type PostPackage = { captions: string[]; hashtags: string[]; product_url: string; ai_label_reminder?: string; flagged?: { where: string; words: string[] }[]; checklist?: string[] };
 export type Brief = {
@@ -23,7 +26,7 @@ export type Brief = {
 export type BriefRecord = { product_id: string; user_idea: string; brief: Brief; status: "draft" | "approved" };
 export type Keyframe = { shot_index: number; status: "ready" | "approved" | "rejected" | "failed"; attempts: number; error: string | null; qa_problem: string };
 export type Clip = { shot_index: number; status: "processing" | "ready" | "failed"; seconds: number; attempts: number; error: string | null; qa_problem: string };
-export type PipelineRun = { status: "idle" | "running" | "paused" | "failed" | "interrupted" | "done"; step: string; message: string };
+export type PipelineRun = { status: "idle" | "queued" | "running" | "paused" | "failed" | "interrupted" | "done"; step: string; message: string };
 export type Product = {
   product_id: string;
   title: string | null;

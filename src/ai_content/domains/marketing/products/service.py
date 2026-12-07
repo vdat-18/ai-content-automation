@@ -63,6 +63,7 @@ from .clips import (
     stitch,
     video_seconds,
 )
+from .costs import cost_ledger
 from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .embedding import ImageEmbedder, cosine, dhash, download_images, hamming
 from .hooks import HookWriter, usable_hooks
@@ -89,7 +90,7 @@ from .parsing import (
     parse_product_page,
 )
 from .posting import PostingPackageWriter
-from .projects import product_of
+from .projects import next_stage, product_of
 from .reference_ad import AdAnalyzer, ReferenceAdUnavailable
 from .reference_picker import ReferencePickerError, ShotReferencePicker
 from .references import GENERAL_TYPE, ProfileGenerationError, ReferenceProfile
@@ -351,7 +352,9 @@ class ProductCatalogService:
         flagged_words: tuple[str, ...] = (),
         hook_writer: HookWriter | None = None,
         review_miner: ReviewMiner | None = None,
+        prices: dict[str, int] | None = None,
     ) -> None:
+        self._prices = prices or {}
         self._hook_writer = hook_writer
         self._review_miner = review_miner
         self._flagged_words = flagged_words
@@ -2200,6 +2203,38 @@ class ProductCatalogService:
         """The id of the voice that read the current voice-over, or "" when there is none."""
         made = await self._read_json(media_root, f"{video_folder(product_id)}/voiceover.json")
         return str((made or {}).get("voice_id") or "")
+
+    async def cost_ledgers(self, media_root: Path) -> list[dict[str, Any]]:
+        """What every video made so far cost, by step, most expensive first."""
+        records = await self._repository.list_briefs()
+        rows = await self._repository.usage_by_run([r["product_id"] for r in records])
+        store = self.media(media_root)
+        ledgers = []
+        for record in records:
+            project = record["product_id"]
+            ledger = cost_ledger(
+                [row for row in rows if row["run_id"] == project],
+                len(record["brief"].get("shots") or []),
+                self._prices,
+            )
+            ledgers.append(
+                {
+                    "product_id": project,
+                    "title": record["brief"].get("title"),
+                    "finished": await store.exists(f"{video_folder(project)}/video.mp4"),
+                    **ledger,
+                }
+            )
+        return sorted(ledgers, key=lambda ledger: -ledger["vnd"])
+
+    async def next_stage(self, product_id: str, media_root: Path) -> tuple[str | None, str]:
+        """The run that takes this video one step further, or None with what to look at."""
+        if await self._repository.get_detail(product_id) is None:
+            return None, "Product not captured"
+        record = await self._repository.get_brief(product_id)
+        keyframes = await self._repository.list_keyframes(product_id) if record else []
+        made = await self.media(media_root).exists(f"{video_folder(product_id)}/video.mp4")
+        return next_stage(record, keyframes, made)
 
     async def list_outputs(self, media_root: Path) -> list[dict[str, Any]]:
         """The finished videos, newest first."""

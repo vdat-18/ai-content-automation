@@ -142,6 +142,26 @@ order and tag the product. Whether every Vietnamese affiliate account can tag a 
 photo post was not checked; the checklist says to post the video instead when it cannot. The
 slides live in `photos/<id>/` and making them again replaces them.
 
+### Several videos at once, and what each one cost
+
+On Products, "Pick for a batch" marks up to 20 products and "Start N videos" sends them to
+`POST /products/batch`: each gets a new video id and runs the script and the first image. In
+My videos, "Take every video in progress one step further" sends the videos in progress to the
+same endpoint. For each video the batch runs what the studio's next button would (the script and
+first image, the other scenes, or the video once every scene is approved) and stops at the same
+approval points; a video whose images wait for a review, or that is already being made, is
+skipped with the reason. At most 2 run at a time (`BATCH_RUNS`); the others wait as `queued`,
+which is stored, and a restart marks them interrupted like a running one. The batch serves many
+products, not copies of one video.
+
+The Costs tab of My videos (`GET /products/costs`) lists each video's paid calls by step from the
+usage ledger: images, clips, voice readings, hooks, review angles, with failed requests apart.
+Only requests that succeeded are priced, with the prices per request in
+`config/model_prices.json` (clip 999 ₫ and voice reading 20 ₫, from `docs/model-limits.md`).
+Image and AI-text calls are counted but stay unpriced until their price is measured. Images or
+clips beyond one per scene count as remade. Cost per order is not computed: the tool has no
+order data yet.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

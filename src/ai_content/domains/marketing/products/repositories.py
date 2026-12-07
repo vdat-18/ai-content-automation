@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ai_content.platform.database.schema import (
+    ai_usage_events,
     marketplace_products,
     product_briefs,
     product_clips,
@@ -111,6 +112,8 @@ class ProductRepository(Protocol):
     async def get_run(self, product_id: str) -> dict[str, str] | None: ...
 
     async def interrupt_runs(self) -> int: ...
+
+    async def usage_by_run(self, run_ids: list[str]) -> list[dict[str, Any]]: ...
 
 
 def _sold(value: object) -> int | None:
@@ -611,11 +614,31 @@ class PostgresProductRepository:
     async def interrupt_runs(self) -> int:
         statement = (
             update(product_pipeline_runs)
-            .where(product_pipeline_runs.c.status == "running")
+            .where(product_pipeline_runs.c.status.in_(("running", "queued")))
             .values(status="interrupted", message=INTERRUPTED_RUN, updated_at=func.now())
         )
         async with self._engine.begin() as connection:
             return (await connection.execute(statement)).rowcount
+
+    async def usage_by_run(self, run_ids: list[str]) -> list[dict[str, Any]]:
+        """Paid requests per video (run), step, backend and outcome, from the usage ledger."""
+        if not run_ids:
+            return []
+        events = ai_usage_events.c
+        statement = (
+            select(
+                events.run_id,
+                events.operation,
+                events.backend,
+                events.status,
+                func.sum(events.request_count).label("requests"),
+            )
+            .where(events.workstream == "product_ad", events.run_id.in_(run_ids))
+            .group_by(events.run_id, events.operation, events.backend, events.status)
+        )
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(statement)).mappings().all()
+        return [{**row, "requests": int(row["requests"] or 0)} for row in rows]
 
     async def existing_image_ids(self, image_ids: list[str]) -> set[str]:
         if not image_ids:
