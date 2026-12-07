@@ -30,6 +30,10 @@ HTML = (
     + '"product_info":'
     + json.dumps(INFO, ensure_ascii=False, separators=(",", ":"))
     + ',"review_ratings":{"rating_result":{"5":"10","4":"2","3":"0","2":"0","1":"1"}}'
+    + ',"review_info":{"has_more":true,"product_reviews":['
+    + '{"reviewer_name":"Lan","review_text":"Vải mát, mặc  thoải mái {size M}"},'
+    + '{"reviewer_name":"Hà","review_text":"Gọi 0912345678 hoặc @ha.shop nhé"},'
+    + '{"reviewer_name":"Minh","review_text":""}]}'
     + "</script></html>"
 )
 FEED = json.dumps(
@@ -60,6 +64,8 @@ def test_parse_product_page() -> None:
     assert product["rating_distribution"]["5"] == "10"
     assert product["variants"][0]["variant"] == "Đen"
     assert product["specifications"] == {"Chất liệu": "Cotton"}
+    assert product["reviews"] == ["Vải mát, mặc thoải mái {size M}", "Gọi hoặc nhé"]
+    assert "Lan" not in json.dumps(product["reviews"], ensure_ascii=False)
 
 
 def test_parse_feed_keeps_only_vnd() -> None:
@@ -182,7 +188,9 @@ async def test_reference_image_reviewer_handles_failures(monkeypatch) -> None:
     from ai_content.domains.marketing.products import image_review
     from ai_content.domains.marketing.products.image_review import ReferenceImageReviewer
 
-    monkeypatch.setattr(image_review, "_image", lambda content: content)  # the client sees the bytes
+    monkeypatch.setattr(
+        image_review, "_image", lambda content: content
+    )  # the client sees the bytes
 
     class _Client:
         async def ReviewReferenceImage(self, image):

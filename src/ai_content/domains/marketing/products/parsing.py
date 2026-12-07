@@ -12,6 +12,13 @@ _FEED_MARKERS = (
     "homepage_desktop/products_by_component",
     "homepage_desktop/products_by_category",
 )
+_HANDLE = re.compile(r"@[\w.]+")
+_PHONE = re.compile(r"(?<!\d)(?:\+?84|0)\d{8,10}(?!\d)")
+
+
+def without_contacts(text: str) -> str:
+    """The text with @usernames and Vietnamese phone numbers taken out."""
+    return _PHONE.sub(" ", _HANDLE.sub(" ", text))
 
 
 def is_product_url(url: str) -> bool:
@@ -125,6 +132,17 @@ def _rich_text(blocks: list[dict[str, Any]]) -> str:
     return "\n".join(part for part in parts if part)
 
 
+def _review_texts(html: str) -> list[str]:
+    """The text of the reviews the page shows (TikTok embeds the first 5), without the
+    reviewer's name or any contact in it."""
+    info = _extract_object(html, '"review_info":{') or {}
+    texts = (
+        " ".join(without_contacts(str(review.get("review_text") or "")).split())
+        for review in info.get("product_reviews") or []
+    )
+    return [text for text in texts if text]
+
+
 def parse_product_page(html: str, url: str) -> dict[str, Any] | None:
     """Return the normalized product detail embedded in a product page, or None."""
     info = _extract_object(html, '"product_info":{"status":1')
@@ -157,6 +175,7 @@ def parse_product_page(html: str, url: str) -> dict[str, Any] | None:
         "rating": review.get("product_rating"),
         "review_count": review.get("review_count"),
         "rating_distribution": ratings.get("rating_result"),
+        "reviews": _review_texts(html),
         "images": [(image.get("url_list") or [None])[0] for image in info.get("images", [])],
         "variants": [
             {

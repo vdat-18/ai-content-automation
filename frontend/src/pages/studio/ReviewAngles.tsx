@@ -17,8 +17,9 @@ const ideaOf = (theme: ReviewTheme) =>
     .filter(Boolean)
     .join(" ");
 
-/** Paste reviews or comments; the AI finds what buyers repeat and turns it into angles for the script. */
-export function ReviewAngles({ productId, onUse }: { productId: string; onUse: (idea: string) => void }) {
+/** Paste reviews or comments (or take the ones captured from the product page); the AI finds what
+ * buyers repeat and turns it into angles for the script. */
+export function ReviewAngles({ productId, captured, onUse }: { productId: string; captured: string[]; onUse: (idea: string) => void }) {
   const client = useQueryClient();
   const key = ["reviews", productId];
   const [text, setText] = useState("");
@@ -36,9 +37,17 @@ export function ReviewAngles({ productId, onUse }: { productId: string; onUse: (
       <h2 id="reviews">What buyers say <span className="muted" style={{ fontWeight: 400, fontSize: 15 }}>(optional)</span></h2>
       <p className="muted small">
         Paste reviews from the product page or comments under videos, one per line. The AI finds what buyers repeat and gives you an angle and an opening line in their words.
-        The text is not kept, and names are taken out before the AI reads it.
+        What you paste is not kept, and names are taken out before the AI reads it.
       </p>
       <textarea rows={5} value={text} onChange={(event) => setText(event.target.value)} placeholder={"Thoa mỏng nhẹ, không bết\nMùi hơi hắc lúc đầu\nĐi nắng cả ngày không bị đỏ"} aria-label="Reviews or comments" />
+      {captured.length > 0 && (
+        <p className="small">
+          <button className="btn btn-sm" onClick={() => setText(captured.concat(text.trim() ? [text.trim()] : []).join("\n\n"))}>
+            {`Add the ${captured.length} reviews from the product page`}
+          </button>{" "}
+          <span className="muted">The page shows only its first reviews; add comments from your videos for more.</span>
+        </p>
+      )}
       <div>
         <button className="btn" disabled={!text.trim() || mine.isPending} onClick={() => mine.mutate()}>
           {mine.isPending ? <><Spinner />Reading…</> : "Find selling angles"}

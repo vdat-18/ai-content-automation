@@ -33,6 +33,7 @@ export type Product = {
   seller: { name: string | null };
   images: string[];
   category?: string;
+  reviews?: string[];
 };
 export type OutputItem = {
   product_id: string;

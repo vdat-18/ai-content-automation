@@ -1,6 +1,7 @@
 """What shoppers repeat in reviews and comments, as selling angles in their own words.
 
-The pasted text is never stored and the @names in it never reach the model. A quote is kept only
+The pasted text is never stored (the reviews a product page shows are kept with the product,
+without the reviewer's name) and the @names in it never reach the model. A quote is kept only
 when it appears word for word in the text, and the proof of a theme is counted here, from the
 reviews that contain one of its quotes, not taken from the model.
 """
@@ -21,12 +22,11 @@ from ai_content.domains.marketing.products.briefing import product_facts
 
 from .disclosure import flagged
 from .hooks import hook_fits
+from .parsing import without_contacts
 
 MAX_REVIEW_CHARS = 40_000
 KINDS = ("want", "fear", "complaint", "praise")
 _QUOTE_WORDS = 12
-_HANDLE = re.compile(r"@[\w.]+")
-_PHONE = re.compile(r"(?<!\d)(?:\+?84|0)\d{8,10}(?!\d)")
 
 
 class _BamlReviewClient(Protocol):
@@ -40,7 +40,7 @@ def _plain(text: str) -> str:
 def split_reviews(text: str) -> list[str]:
     """One entry per review or comment: blocks split by blank lines, or lines when there are no
     blank lines; @names and phone numbers are taken out."""
-    text = _PHONE.sub(" ", _HANDLE.sub(" ", text.replace("\r\n", "\n")))
+    text = without_contacts(text.replace("\r\n", "\n"))
     blocks = re.split(r"\n\s*\n", text) if re.search(r"\n\s*\n", text) else text.split("\n")
     return [" ".join(block.split()) for block in blocks if block.strip()]
 

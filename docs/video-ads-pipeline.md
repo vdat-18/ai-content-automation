@@ -44,15 +44,19 @@ Every step stores its result so a step can be rerun on its own.
 
 ### Selling angles from reviews
 
-The captured product data holds only the rating and the review count, not the review text. So
-in the Idea step the user pastes reviews or comments (one per line, or separated by blank lines;
-at least 3) and the AI groups what several shoppers repeat into at most 6 themes: what they want,
+A product page embeds only its first 5 reviews (TikTok refuses the call for the next page), so
+capturing a product keeps the text of those 5 in `reviews`, without the reviewer's name, avatar,
+@usernames or phone numbers. In the Idea step "Add the N reviews from the product page" puts
+them in the box, and the user can paste more reviews or comments under videos (one per line, or
+separated by blank lines; at least 3). Products captured before this change get their reviews
+the next time they are captured. Then the AI groups what several shoppers repeat into at most 6 themes: what they want,
 what they feared, what disappointed them and what pleased them (`POST /products/{id}/reviews`).
 Each theme gives quotes, an angle and an opening line. "Use this angle" adds the angle to the
 idea.
 
 - `@usernames` and phone numbers are removed before the model sees the text, and the pasted
-  text is not stored: only the themes are, in `reviews/<id>.json`.
+  text is not stored: only the themes are, in `reviews/<id>.json`. The reviews kept with a
+  product never go into the product facts the other AI steps read.
 - A quote is kept only if it is found word for word in the pasted reviews, and "in N of M
   reviews" is counted here, not by the model. A theme without a real quote is dropped.
 - An opening line follows the hook checks (at most 10 words, no flagged word, no number the

@@ -81,7 +81,7 @@ export function IdeaStep({ productId, product, productType, record, run }: { pro
             </label>
           </section>
 
-          <ReviewAngles productId={productId} onUse={(angle) => setIdea(idea.trim() ? `${idea.trim()}
+          <ReviewAngles productId={productId} captured={product.reviews ?? []} onUse={(angle) => setIdea(idea.trim() ? `${idea.trim()}
 ${angle}` : angle)} />
         </div>
 
