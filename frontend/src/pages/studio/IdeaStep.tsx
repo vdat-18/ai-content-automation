@@ -5,21 +5,24 @@ import { useSearchParams } from "react-router-dom";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { useLightbox } from "../../hooks/useLightbox";
 import { API, usePeople, useStartPipeline } from "../../hooks/useStudio";
-import { runStopped } from "../../lib/studio";
+import { HOOK_TYPES, runStopped, VIDEO_FORMATS } from "../../lib/studio";
 import { deleteJson, postJson, putFile } from "../../services/http";
-import type { BriefRecord, Persona, PipelineRun, Product } from "../../types/studio";
+import type { BriefRecord, HookType, Persona, PipelineRun, Product, VideoFormat } from "../../types/studio";
 import { ReviewAngles } from "./ReviewAngles";
+import { SeriesCard } from "./SeriesCard";
 
 // Every scene is filmed for 15 seconds but plays about 13 in the video, so the length is not exact
 const LENGTHS: Record<number, { scenes: number; about: number }> = { 15: { scenes: 1, about: 13 }, 30: { scenes: 2, about: 27 }, 45: { scenes: 3, about: 40 }, 60: { scenes: 4, about: 54 } };
 const MINUTES: Record<number, number> = { 15: 5, 30: 8, 45: 11, 60: 14 };
-const STYLES = ["Natural, everyday", "Honest review", "Before and after", "Quick how-to"];
+const STYLES = ["Natural, everyday"]; // the format picker covers review, before and after and how-to
 
 export function IdeaStep({ productId, product, productType, record, run }: { productId: string; product: Product; productType: string | null; record: BriefRecord | null; run: PipelineRun | undefined }) {
   const [, setParams] = useSearchParams();
   const [seconds, setSeconds] = useState(30);
   const [styles, setStyles] = useState<string[]>([STYLES[0]]);
   const [idea, setIdea] = useState(record?.user_idea ?? "");
+  const [format, setFormat] = useState<VideoFormat>("review");
+  const [hook, setHook] = useState<HookType | "">("");
   const client = useQueryClient();
   const people = usePeople();
   const start = useStartPipeline(productId);
@@ -36,7 +39,7 @@ export function IdeaStep({ productId, product, productType, record, run }: { pro
 
   const begin = () => {
     const prefix = styles.length ? `Style: ${styles.join(", ").toLowerCase()}. ` : "";
-    start.mutate({ until: "images", idea: `${prefix}${idea}`.trim(), video_seconds: seconds, persona_id: chosen?.id });
+    start.mutate({ until: "images", idea: `${prefix}${idea}`.trim(), video_seconds: seconds, persona_id: chosen?.id, video_format: format, hook_type: hook || null });
   };
 
   return (
@@ -67,6 +70,28 @@ export function IdeaStep({ productId, product, productType, record, run }: { pro
             </div>
             <p className="muted small">{`The script and the first image take a few minutes. You approve the images before the video is made. After you approve them, the video takes about ${MINUTES[seconds]} more minutes. You can leave the page.`}</p>
           </section>
+
+          <section className="card pad stack" aria-labelledby="format">
+            <div>
+              <h2 id="format">What kind of video?</h2>
+              <p className="muted small">On TikTok Shop, hands using the product and step-by-step videos get far more views than plain product shots. Every format opens on a result the viewer can see.</p>
+            </div>
+            <div className="row" role="group" aria-label="Video format">
+              {Object.entries(VIDEO_FORMATS).map(([key, { label }]) => (
+                <button key={key} type="button" className="chip" aria-pressed={format === key} onClick={() => setFormat(key as VideoFormat)}>{label}</button>
+              ))}
+            </div>
+            <p className="muted small">{VIDEO_FORMATS[format].note}</p>
+            <label className="field" style={{ maxWidth: 280 }}>
+              Hook type
+              <select className="input" value={hook} onChange={(event) => setHook(event.target.value as HookType | "")}>
+                <option value="">Let the AI choose</option>
+                {Object.entries(HOOK_TYPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+          </section>
+
+          <SeriesCard projectId={productId} />
 
           <section className="card pad stack" aria-labelledby="idea">
             <h2 id="idea">Style and idea <span className="muted" style={{ fontWeight: 400, fontSize: 15 }}>(optional)</span></h2>

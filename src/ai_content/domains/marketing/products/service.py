@@ -97,6 +97,7 @@ from .posting import (
     CROSS_POST_CHECKLIST,
     TIKTOK_HASHTAGS,
     PostingPackageWriter,
+    add_series,
     cross_posts,
     search_problems,
 )
@@ -114,6 +115,7 @@ from .replies import (
 )
 from .repositories import ProductRepository
 from .reviews import MAX_REVIEW_CHARS, ReviewMiner, checked_themes, split_reviews
+from .series import default_playlist, earlier_parts, series_parts
 from .shortening import VoiceShortener, words_that_fit
 from .shot_alignment import ShotAligner
 from .silent import SILENT_VARIANT, scene_cue, scene_text
@@ -722,11 +724,14 @@ class ProductCatalogService:
         video_seconds: int = CLIP_SECONDS,
         person_photos: list[bytes] | None = None,
         persona_id: str | None = None,
+        video_format: str = "review",
+        hook_type: str = "",
     ) -> dict[str, Any] | None:
         """Draft one brief for a selected product from varied live reference scenes.
 
         Every shot becomes one 15 second clip, so the video length sets the number of shots.
         Every video follows one person of the library (persona_id), so there must be photos.
+        In a series the brief knows its part number and the angles of the earlier parts.
         """
         if video_seconds not in VIDEO_LENGTHS:
             raise BriefUnavailable(f"Video length must be one of {list(VIDEO_LENGTHS)} seconds")
@@ -742,21 +747,28 @@ class ProductCatalogService:
             raise BriefUnavailable("Upload the photo of the person first: every video shows them")
         shot_count = video_seconds // CLIP_SECONDS  # one 15 second clip per 15 seconds chosen
         rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
+        others = {
+            other["product_id"]: other["brief"]
+            for other in await self._repository.list_briefs()
+            if product_of(other["product_id"]) == product_of(product_id)
+            and other["product_id"] != product_id
+        }
+        place = await self._series_place(product_id)
+        part, parts = (place[0], place[1]) if place else (0, [])
         brief = await self._briefer.write(
             detail,
             user_idea,
             shot_count=shot_count,
             person_photos=person_photos,
             rules=rules.text,
-            earlier=earlier_videos(
-                [
-                    other["brief"]
-                    for other in await self._repository.list_briefs()
-                    if product_of(other["product_id"]) == product_of(product_id)
-                    and other["product_id"] != product_id
-                ]
-            ),
+            earlier=earlier_videos(list(others.values())),
+            video_format=video_format,
+            hook_type=hook_type,
+            series_part=part,
+            earlier_parts=earlier_parts([others[p] for p in parts[: part - 1] if p in others]),
         )
+        if part:
+            brief["series_part"] = part
         brief["shot_references"] = [None] * len(brief.get("shots") or [])
         brief["selected_reference_ids"] = []
         brief["with_person"] = True
@@ -978,6 +990,70 @@ class ProductCatalogService:
 
     async def get_brief(self, product_id: str) -> dict[str, Any] | None:
         return await self._repository.get_brief(product_id)
+
+    async def _series_place(self, project_id: str) -> tuple[int, list[str], str] | None:
+        """The part number of a project, every part in order and the playlist, when its product's
+        videos are a series. A project without a brief yet is the next part."""
+        product = product_of(project_id)
+        series = await self._repository.get_series(product)
+        if series is None:
+            return None
+        projects = await self._repository.projects_of(product)
+        if project_id not in projects:
+            projects.append(project_id)
+        parts = series_parts(projects, series["project_order"])
+        return parts.index(project_id) + 1, parts, series["playlist_name"]
+
+    async def series(self, product_id: str) -> dict[str, Any] | None:
+        """Whether a product's videos are a numbered series, its playlist and its parts."""
+        product = product_of(product_id)
+        if await self._repository.get_detail(product) is None:
+            return None
+        series = await self._repository.get_series(product)
+        if series is None:
+            return {"product_id": product, "enabled": False, "playlist_name": "", "parts": []}
+        briefs = {r["product_id"]: r["brief"] for r in await self._repository.list_briefs()}
+        projects = await self._repository.projects_of(product)
+        parts = [
+            {
+                "project_id": project,
+                "part": number,
+                "title": briefs[project].get("title") or "",
+                "selling_angle": briefs[project].get("selling_angle") or "",
+                "format": briefs[project].get("format") or "",
+                "hook_type": briefs[project].get("hook_type") or "",
+            }
+            for number, project in enumerate(series_parts(projects, series["project_order"]), 1)
+        ]
+        return {
+            "product_id": product,
+            "enabled": True,
+            "playlist_name": series["playlist_name"],
+            "parts": parts,
+        }
+
+    async def set_series(
+        self, product_id: str, playlist_name: str | None, project_order: list[str] | None
+    ) -> dict[str, Any] | None:
+        """Make a product's videos a series, or change its playlist or the order of its parts."""
+        product = product_of(product_id)
+        detail = await self._repository.get_detail(product)
+        if detail is None:
+            return None
+        if project_order is not None and any(product_of(p) != product for p in project_order):
+            raise ValueError("Every part must be a video of this product")
+        current = await self._repository.get_series(product) or {}
+        name = playlist_name or current.get("playlist_name")
+        if not name:
+            briefs = {r["product_id"]: r["brief"] for r in await self._repository.list_briefs()}
+            projects = await self._repository.projects_of(product)
+            name = default_playlist(detail, [briefs[p] for p in projects])
+        order = current.get("project_order", []) if project_order is None else project_order
+        await self._repository.save_series(product, name, order)
+        return await self.series(product)
+
+    async def stop_series(self, product_id: str) -> bool:
+        return await self._repository.delete_series(product_of(product_id))
 
     async def save_run(self, product_id: str, status: str, message: str = "") -> None:
         await self._repository.save_run(product_id, status, message)
@@ -1760,6 +1836,9 @@ class ProductCatalogService:
         package["checklist"] = posting_checklist(
             flagged=[word for item in package["flagged"] for word in item["words"]]
         )
+        place = await self._series_place(product_id)
+        if place:
+            add_series(package, place[0], place[2])
         package["search_problems"] = search_problems(record["brief"], package)
         package.update(cross_posts(record["brief"], package))
         package["cross_post_checklist"] = list(CROSS_POST_CHECKLIST)
@@ -2708,6 +2787,8 @@ class ProductCatalogService:
                 f"Chữ bìa: {package['cover_text']}\n\n{tiktok}\n\n"
                 f"Bình luận ghim:\n{package['pinned_comment']}"
             )
+        if package.get("playlist"):
+            tiktok = f"Danh sách phát: {package['playlist']}\n{tiktok}"
         steps = list(package.get("checklist") or posting_checklist())
         steps += package.get("cross_post_checklist") or []
         if silent is not None:

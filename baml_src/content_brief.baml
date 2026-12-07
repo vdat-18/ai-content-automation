@@ -27,6 +27,8 @@ class ContentBrief {
   style string[] @description("Up to 4 short words")
   colors string[] @description("Up to 4 color names")
   skin_sensitive bool @description("True for skincare, cosmetics, acne or hair treatment and health products, whose result a shopper judges on the skin or body; false otherwise")
+  hook_type "shock" | "story" | "bold_claim" | "question" | "pain_point" @description("The kind of hook the first shot uses")
+  format_problem string @description("Empty, unless the format is before_after and the product facts and photos give no visible result to show: then why, in Vietnamese")
   shots StoryboardShot[] @description("In story order")
 }
 
@@ -38,7 +40,11 @@ function DraftContentBrief(
   with_person: bool,
   person_images: image[],
   rules: string,
-  earlier_videos: string
+  earlier_videos: string,
+  video_format: string,
+  hook_type: string,
+  series_part: int,
+  earlier_parts: string
 ) -> ContentBrief {
   client OrchestrationModel
   prompt #"
@@ -58,7 +64,8 @@ function DraftContentBrief(
     Proof: this is an ad, so the video must show what the product does for the buyer, through real
     actions a viewer can follow, never a general introduction. First work out from the product
     facts and photos what problem it solves or what it gives, and which real action proves it
-    (using it on the thing it is made for). Then tell it as a story in a logical order: the
+    (using it on the thing it is made for). Then, after the opening, tell it as a story in a
+    logical order: the
     problem or the need seen clearly first (the state before), then the real use of the product
     step by step, then the visible result (the state after); for food and drink the real
     experience of eating or drinking it, for clothes the real experience of wearing it. The
@@ -71,6 +78,57 @@ function DraftContentBrief(
     body working on the back of the hand or the forearm (half done and half untouched makes the
     before and after in one picture), or on the thing it is made for, and show the face only
     before and after the use, never during it. Every shot has ONE main action.
+
+    Format ({{ video_format }}): it decides how the story is told and the order of the shots.
+    {% if video_format == "hands_on" %}
+    Hands-on: after the opening, hands using the product on the thing it is made for fill every
+    shot in close-up, one real step of use after another, so the viewer sees how it is handled
+    and what it does.
+    {% elif video_format == "tutorial" %}
+    Step-by-step tutorial: after the opening, every shot is one step of real use in the order a
+    buyer follows, and its on_screen_text starts with the step number ("Bước 1", "Bước 2"...).
+    Only steps the product facts or photos support.
+    {% elif video_format == "unboxing" %}
+    Unboxing: the package is opened and every item in the box, as the product facts and photos
+    list them, is taken out and shown, then the first real use. Never show an item the facts do
+    not list.
+    {% elif video_format == "before_after" %}
+    Before and after: the same thing is seen before the use and after it, from the same camera
+    angle and in the same light, so the difference is the product's work. Show only a result
+    the product facts state and a camera can see, never an exaggerated or a medical one. When
+    the product facts and photos give no such visible result, say why in format_problem.
+    {% else %}
+    Personal review: one shopper tries the product and says honestly, in the first person, what
+    they see: the need, the use and the result.
+    {% endif %}
+
+    Opening: the first frame of the first shot already shows a visible result of the product
+    (the state after the use, the product at work, or for an unboxing the whole set out of the
+    box), never a promise of one. The hook is about the product from its first words and lands
+    within 3 seconds. Never promise an effect the picture does not show: viewers who doubt it
+    say so in the comments, and doubtful comments send a post back to review.
+    {% if hook_type %}
+    The hook is a {{ hook_type }} hook.
+    {% else %}
+    Choose the kind of hook that fits this product best.
+    {% endif %}
+    Report it in hook_type: shock (a surprising sight or fact from the product facts), story (a
+    short moment of the shopper's own life), bold_claim (a strong statement the product facts
+    back), question (the question the buyer asks themselves), pain_point (the buyer's problem,
+    named directly).
+    {% if series_part > 0 %}
+
+    Series: this video is part {{ series_part }} ("Phần {{ series_part }}") of a numbered series on
+    this product that viewers follow from one part to the next.
+    {% if earlier_parts %}
+    The earlier parts are listed below: choose a selling angle none of them used, and do not
+    repeat their hook or their story.
+    {{ earlier_parts }}
+    {% endif %}
+    The voiceover of the last shot keeps its one call to action and then adds one short line
+    that makes the viewer want part {{ series_part + 1 }} ("Phần {{ series_part + 1 }}"): a question
+    about the product the next part will answer, never a promised result.
+    {% endif %}
 
     Freestyle: be inventive. Unless the user gave an idea, choose a fresh selling angle, hook and
     setting that fit this product, specific and surprising, not the most predictable ad.

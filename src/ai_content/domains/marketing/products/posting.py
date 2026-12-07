@@ -16,6 +16,7 @@ from ai_content.domains.marketing.products.adapters.baml_client import types as 
 from ai_content.domains.marketing.products.adapters.baml_client.async_client import b
 from ai_content.domains.marketing.products.adapters.baml_registry import build_client_registry
 from ai_content.domains.marketing.products.briefing import product_facts
+from ai_content.domains.marketing.products.series import part_label
 
 _BRIEF_KEYS = (
     "title",
@@ -85,6 +86,20 @@ def first_sentence(text: str) -> str:
     return re.split(r"(?<=[.!?…])\s|\n", text.strip(), maxsplit=1)[0]
 
 
+def add_series(package: dict[str, Any], number: int, playlist: str) -> None:
+    """Number the post as one part of the product's series and add it to the playlist."""
+    label = part_label(number)
+    package["series_part"] = number
+    package["playlist"] = playlist
+    package["cover_text"] = f"{label}: {package['cover_text']}"
+    package["captions"] = [f"{label}: {caption}" for caption in package["captions"]]
+    package["checklist"] = [
+        *package.get("checklist", []),
+        f"Thêm video vào danh sách phát (playlist) “{playlist}” trên TikTok, để người xem "
+        f"{label} tìm được các phần khác.",
+    ]
+
+
 def search_problems(brief: dict[str, Any], package: dict[str, Any]) -> list[str]:
     """Where the post does not repeat its search phrase, or the cover text is too long."""
     keyword = package.get("search_keyword") or ""
@@ -100,7 +115,8 @@ def search_problems(brief: dict[str, Any], package: dict[str, Any]) -> list[str]
     cover = package.get("cover_text") or ""
     if not says(cover, keyword):
         problems.append("The cover text lacks the search phrase")
-    if len(cover.split()) > _COVER_WORDS:
+    label = part_label(package["series_part"]) if package.get("series_part") else ""
+    if len(cover.split()) - len(label.split()) > _COVER_WORDS:
         problems.append(f"The cover text is longer than {_COVER_WORDS} words")
     if not says(package.get("pinned_comment") or "", keyword):
         problems.append("The pinned comment lacks the search phrase")
@@ -128,9 +144,10 @@ def cross_posts(brief: dict[str, Any], package: dict[str, Any]) -> dict[str, Any
     angle = str(brief.get("selling_angle") or "").strip().rstrip(".!")
     if angle and not says(angle, keyword):
         title = f"{title} – {angle}" if title else angle
+    part = f" – {part_label(package['series_part'])}" if package.get("series_part") else ""
     return {
         "facebook": {"caption": text},
-        "youtube": {"title": _cut(title, _YOUTUBE_TITLE), "description": text},
+        "youtube": {"title": _cut(title, _YOUTUBE_TITLE - len(part)) + part, "description": text},
     }
 
 

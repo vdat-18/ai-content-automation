@@ -282,6 +282,59 @@ pinned comment), `facebook.txt`, `youtube.txt` and `checklist.txt` (the TikTok s
 other platforms). It answers 404 until the video is stitched and the post package written. A
 hook video changes the opening line, so it may no longer say the phrase; the main video does.
 
+### Kiểu video, kiểu hook và loạt video đánh số
+
+Số liệu tham khảo (Virlo, 13.788 video TikTok Shop ở Mỹ và Anh, chỉ mô tả, không phải thí nghiệm):
+video quay cận sản phẩm có trung vị lượt xem thấp nhất (634), nói thẳng vào camera 1.037, còn tay
+dùng sản phẩm 1.946 và hướng dẫn từng bước 1.895. TikTok Shop Academy gợi ý review cá nhân, trước và
+sau, mở hộp, hướng dẫn từng bước. Hook phải nói về sản phẩm trong 3 đến 6 giây đầu và mở bằng một
+kết quả **nhìn thấy được**, không hứa một hiệu quả: bình luận nghi ngờ có thể khiến bài bị xét lại.
+
+**Kiểu video** (`video_format`), chọn ở bước Idea, mặc định là `review`:
+
+| Giá trị | Trên màn hình | Cách kể |
+|---|---|---|
+| `review` | Personal review | Một người mua dùng thử và nói thật điều mình thấy: nhu cầu, cách dùng, kết quả |
+| `hands_on` | Hands using the product | Sau cảnh mở đầu, mọi cảnh là tay dùng sản phẩm cận cảnh, từng bước dùng thật |
+| `tutorial` | Step-by-step tutorial | Mỗi cảnh một bước, chữ trên màn hình bắt đầu bằng "Bước 1", "Bước 2"... |
+| `unboxing` | Unboxing | Mở hộp, lấy ra từng món đúng như dữ liệu sản phẩm liệt kê, rồi dùng lần đầu |
+| `before_after` | Before and after | Cùng một thứ trước và sau khi dùng, cùng góc máy và ánh sáng |
+
+Mọi kiểu đều mở bằng một kết quả thấy được ngay ở khung hình đầu (trạng thái sau khi dùng, sản phẩm
+đang làm việc, hoặc cả bộ đã mở hộp). `before_after` chỉ dùng khi dữ liệu và ảnh sản phẩm cho thấy
+một kết quả camera quay được: nếu không, AI ghi lý do và API **từ chối** kịch bản (409, "Choose
+another format"); lượt gọi AI đó vẫn tính phí, kịch bản không được lưu, hãy chọn kiểu khác.
+
+**Kiểu hook** (`hook_type`): `shock`, `story`, `bold_claim`, `question`, `pain_point`. Để trống thì
+AI tự chọn; dù thế nào kịch bản cũng ghi lại kiểu đã dùng. Bước Scenes hiện kiểu video và kiểu
+hook của kịch bản. Cả hai đi vào `POST /products/{id}/brief` và `POST /products/{id}/pipeline`
+(`video_format`, `hook_type`).
+
+**Sổ kết quả**: khi thêm một bài của dự án studio mà để trống, bài lấy `video_format` từ kịch bản
+(video sản phẩm, biến thể hook, video trả lời; không áp cho bài ảnh) và `hook_type` (chỉ video sản
+phẩm, vì biến thể hook và video trả lời có câu mở đầu riêng). Bảng "What wins" nhóm theo
+"Video format" và "Hook type"; cột "Format" cũ (video, biến thể hook, bài ảnh...) nay tên là "Output".
+
+**Loạt video đánh số** (Phần 1, 2, 3...): Douyin công khai thưởng người xem quay lại cùng một nhà
+sáng tạo, nên các video của một sản phẩm có thể làm thành một loạt. Bật ở bước Idea ("Numbered
+series") hoặc qua API:
+
+- `GET /products/{id}/series`: loạt của sản phẩm (`{id}` là sản phẩm hoặc bất kỳ dự án nào của nó):
+  `enabled`, `playlist_name`, `parts` (mỗi phần: dự án, số phần, tiêu đề, góc bán hàng, kiểu video).
+- `PUT /products/{id}/series` với `playlist_name` và/hoặc `project_order` (danh sách id dự án):
+  bật loạt, đổi tên danh sách phát hoặc đổi thứ tự. Tên mặc định là cụm từ khoá của kịch bản đầu
+  tiên (hoặc 4 chữ đầu của tên sản phẩm) + " – review thật".
+- `DELETE /products/{id}/series`: tắt loạt; các video vẫn giữ nguyên.
+
+Thứ tự phần là thứ tự tạo dự án, trừ khi bạn đổi (các dự án không có trong `project_order` xếp sau,
+theo thứ tự tạo); một dự án chưa có kịch bản là phần kế tiếp. Khi viết kịch bản cho một phần, AI
+biết số phần và tiêu đề, góc bán hàng của các phần trước, nên chọn góc khác; câu cuối của giọng đọc
+giữ lời kêu gọi mua rồi thêm một câu gợi tò mò cho phần sau. Gói đăng bài của một phần thêm "Phần N: "
+vào chữ bìa và đầu mỗi caption (không tính vào giới hạn 6 chữ của chữ bìa), thêm " – Phần N" vào tiêu
+đề YouTube, ghi `series_part` và `playlist`, đưa tên danh sách phát lên đầu `tiktok.txt` và thêm một
+bước vào checklist: thêm video vào danh sách phát đó trên TikTok. Đổi thứ tự sau khi đã viết gói đăng
+bài thì viết lại gói đó để số phần đúng.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

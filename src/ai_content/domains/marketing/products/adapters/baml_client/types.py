@@ -75,6 +75,8 @@ class ContentBrief(BaseModel):
     style: typing.List[str] = Field(description='Up to 4 short words')
     colors: typing.List[str] = Field(description='Up to 4 color names')
     skin_sensitive: bool = Field(description='True for skincare, cosmetics, acne or hair treatment and health products, whose result a shopper judges on the skin or body; false otherwise')
+    hook_type: typing.Union[typing_extensions.Literal['shock'], typing_extensions.Literal['story'], typing_extensions.Literal['bold_claim'], typing_extensions.Literal['question'], typing_extensions.Literal['pain_point']] = Field(description='The kind of hook the first shot uses')
+    format_problem: str = Field(description='Empty, unless the format is before_after and the product facts and photos give no visible result to show: then why, in Vietnamese')
     shots: typing.List["StoryboardShot"] = Field(description='In story order')
 
 class CuratedRule(BaseModel):

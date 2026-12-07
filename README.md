@@ -20,7 +20,10 @@ flowchart LR
 
 1. **Collect** (Chrome extension in `extension/`): TikTok Shop products and Pinterest reference images
    are sent to `POST /api/v1/products/ingest`.
-2. **Idea → Script**: each video follows **one person** from a library (photo uploaded once, reused for
+2. **Idea → Script**: pick a format (personal review, hands using the product, step-by-step
+   tutorial, unboxing, or before and after when the product shows a visible result) and optionally
+   a hook type; every format opens on a visible result. A product's videos can be a numbered series
+   (Phần 1, 2, 3...) in one TikTok playlist. Each video follows **one person** from a library (photo uploaded once, reused for
    every product). The generated face matches that photo; clothes and setting change per scene. An LLM
    writes the brief. The approved rules in `config/creative_knowledge/product_ad.json` tell it to avoid
    TikTok Shop banned words and to use only numbers and claims from the product data. No code checks

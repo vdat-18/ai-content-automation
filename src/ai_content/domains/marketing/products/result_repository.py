@@ -31,6 +31,8 @@ POST_COLUMNS = (
     "music",
     "search_keyword",
     "duration_seconds",
+    "video_format",
+    "hook_type",
 )
 # What was posted never changes; record another post instead
 CHANGEABLE = frozenset(POST_COLUMNS) - {"post_id", "source_kind", "source_id", "variant_id"}
@@ -57,12 +59,16 @@ class PostgresResultRepository:
             found = await connection.execute(select(key).select_from(table).where(key == source_id))
             return found.first() is not None
 
-    async def selling_angle(self, project_id: str) -> str:
-        statement = select(product_briefs.c.brief["selling_angle"].astext).where(
+    async def brief_attributes(self, project_id: str) -> dict[str, str]:
+        """The selling angle, video format and hook type of a project's brief; empty when the
+        brief has none."""
+        names = ("selling_angle", "format", "hook_type")
+        statement = select(*(product_briefs.c.brief[name].astext for name in names)).where(
             product_briefs.c.product_id == project_id
         )
         async with self._engine.connect() as connection:
-            return (await connection.execute(statement)).scalar_one_or_none() or ""
+            row = (await connection.execute(statement)).one_or_none()
+        return {name: value or "" for name, value in zip(names, row or (), strict=False)}
 
     async def create_post(self, values: dict[str, Any]) -> None:
         async with self._engine.begin() as connection:

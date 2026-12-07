@@ -17,6 +17,7 @@ from itertools import pairwise
 from typing import Any
 from uuid import uuid4
 
+from .briefing import HOOK_TYPES, VIDEO_FORMATS
 from .media_store import MediaStore
 from .result_metrics import METRICS, Reading, read_export, read_labels, same_url, tiktok_video_id
 from .result_repository import CHANGEABLE, PostgresResultRepository
@@ -41,6 +42,9 @@ KIND_LABELS = {
 # Outputs whose opening can be remade from the same clips, and those a reply video can follow
 _HOOK_KINDS = frozenset({"video", "hook"})
 _PROJECT_KINDS = frozenset({"video", "hook", "carousel", "reply", "silent"})
+# Outputs filmed in the brief's video format, and those that open with the brief's hook
+_FORMAT_KINDS = frozenset({"video", "hook", "reply", "silent"})
+_BRIEF_HOOK_KINDS = frozenset({"video", "silent"})
 _VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_"}
 
 
@@ -138,7 +142,9 @@ def _music(post: dict[str, Any]) -> str | None:
 
 
 _ATTRIBUTES: tuple[tuple[str, str, Callable[[dict[str, Any]], str | None]], ...] = (
-    ("format", "Format", lambda post: KIND_LABELS[post["source_kind"]]),
+    ("format", "Output", lambda post: KIND_LABELS[post["source_kind"]]),
+    ("video_format", "Video format", lambda post: VIDEO_FORMATS.get(post["video_format"])),
+    ("hook_type", "Hook type", lambda post: HOOK_TYPES.get(post["hook_type"])),
     ("hook", "Hook", lambda post: post["hook_text"] or None),
     ("selling_angle", "Selling angle", lambda post: post["selling_angle"] or None),
     ("music", "Music", _music),
@@ -260,6 +266,11 @@ class ResultService:
             raise ResultNotFound("No such video, photo post or dub")
         if await self._repository.url_taken(values["post_url"]):
             raise ResultConflict("This post is already in the ledger")
+        brief = (
+            await self._repository.brief_attributes(values["source_id"])
+            if kind in _PROJECT_KINDS
+            else {}
+        )
         post = {
             "variant_id": None,
             "music": None,
@@ -268,12 +279,11 @@ class ResultService:
             "post_id": uuid4().hex,
             "platform_post_id": self._platform_id(values["platform"], values["post_url"]),
             "hook_text": values.get("hook_text") or await self._hook_text(values),
-            "selling_angle": values.get("selling_angle")
-            or (
-                await self._repository.selling_angle(values["source_id"])
-                if kind in _PROJECT_KINDS
-                else ""
-            ),
+            "selling_angle": values.get("selling_angle") or brief.get("selling_angle", ""),
+            "video_format": values.get("video_format")
+            or (brief.get("format", "") if kind in _FORMAT_KINDS else ""),
+            "hook_type": values.get("hook_type")
+            or (brief.get("hook_type", "") if kind in _BRIEF_HOOK_KINDS else ""),
             "search_keyword": values.get("search_keyword") or "",
         }
         await self._repository.create_post(post)

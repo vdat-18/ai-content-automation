@@ -87,6 +87,18 @@ product_briefs = Table(
     schema="marketing",
 )
 
+# A product whose videos (projects) are numbered parts of one series: Phần 1, 2, 3...
+product_series = Table(
+    "product_series",
+    metadata,
+    Column("product_id", Text, primary_key=True),
+    Column("playlist_name", Text, nullable=False),
+    # Project ids in the order the user chose; projects not listed follow in creation order
+    Column("project_order", JSONB, nullable=False, server_default=sql_text("'[]'::jsonb")),
+    *_timestamps(),
+    schema="marketing",
+)
+
 product_keyframes = Table(
     "product_keyframes",
     metadata,
@@ -223,6 +235,9 @@ published_posts = Table(
     Column("music", Boolean),
     Column("search_keyword", Text, nullable=False, server_default=sql_text("''")),
     Column("duration_seconds", Integer),
+    # The brief's video format (review, hands_on...) and hook type; empty when unknown
+    Column("video_format", Text, nullable=False, server_default=sql_text("''")),
+    Column("hook_type", Text, nullable=False, server_default=sql_text("''")),
     *_timestamps(),
     UniqueConstraint("post_url"),
     CheckConstraint(

@@ -147,6 +147,8 @@ def _post(post_id: str, days_ago: float, **fields: object) -> dict[str, object]:
         "music": None,
         "search_keyword": "",
         "duration_seconds": None,
+        "video_format": "",
+        "hook_type": "",
         **fields,
     }
 
@@ -246,6 +248,25 @@ def test_what_wins_groups_posts_by_attribute_and_warns_below_five_posts() -> Non
     assert wins["length"][0]["value"] == "15 s or less"
     assert wins["search_keyword"][0]["value"] == "No keyword"
     assert wins["selling_angle"] == []
+    assert wins["video_format"] == wins["hook_type"] == []  # unknown is not a group
+
+
+def test_what_wins_groups_posts_by_the_video_format_and_hook_type_of_their_brief() -> None:
+    posts = [
+        _post("1", 5, video_format="hands_on", hook_type="question"),
+        _post("2", 5, video_format="hands_on", hook_type="shock"),
+        _post("3", 5, video_format="review", hook_type="question"),
+    ]
+    views = {"1": 400, "2": 200, "3": 100}
+    snapshots = [_shot(post, 24, views[post["post_id"]]) for post in posts]
+    wins = {row["attribute"]: row for row in analyse(posts, snapshots, NOW)["wins"]}
+    assert wins["video_format"]["label"] == "Video format"
+    assert [(r["value"], r["posts"]) for r in wins["video_format"]["rows"]] == [
+        ("Hands using the product", 2),
+        ("Personal review", 1),
+    ]
+    assert [r["value"] for r in wins["hook_type"]["rows"]] == ["Question", "Shock"]
+    assert wins["format"]["label"] == "Output"  # what was posted: a video, a hook variant...
 
 
 # API
@@ -259,7 +280,8 @@ def media(tmp_path: Path) -> MediaStore:
 @pytest.fixture
 def client(media: MediaStore) -> TestClient:
     products = product_repository()
-    asyncio.run(products.save_brief("111-vabc", "", {"selling_angle": "Mát cả ngày"}, "draft"))
+    brief = {"selling_angle": "Mát cả ngày", "format": "hands_on", "hook_type": "question"}
+    asyncio.run(products.save_brief("111-vabc", "", brief, "draft"))
     asyncio.run(dub_repository().create("dub1", "https://www.douyin.com/video/1", "@a", "Quạt"))
     asyncio.run(
         media.write(
@@ -303,16 +325,23 @@ def test_a_post_links_to_what_was_made_and_learns_its_attributes(client: TestCli
         json=_new(source_kind="hook", variant_id="hook_2", post_url=f"{TIKTOK}9"),
     ).json()
     assert hook["hook_text"] == "Nóng quá?"
+    # the brief's format and hook type are kept; a hook variant opens with its own hook
+    assert (post["video_format"], post["hook_type"]) == ("hands_on", "question")
+    assert (hook["video_format"], hook["hook_type"]) == ("hands_on", "")
     dub = client.post(
         f"{API}/posts",
         json=_new(
             source_kind="dub", source_id="dub1", platform="youtube", post_url="https://youtu.be/x"
         ),
     ).json()
-    assert (dub["platform_post_id"], dub["selling_angle"]) == (None, "")
+    assert (dub["platform_post_id"], dub["selling_angle"], dub["video_format"]) == (None, "", "")
 
     changed = client.patch(f"{API}/posts/{post['post_id']}", json={"search_keyword": "áo mát"})
     assert changed.json()["search_keyword"] == "áo mát"
+    changed = client.patch(f"{API}/posts/{post['post_id']}", json={"hook_type": "story"})
+    assert changed.json()["hook_type"] == "story"
+    for wrong in ({"hook_type": "funny"}, {"video_format": None}):
+        assert client.patch(f"{API}/posts/{post['post_id']}", json=wrong).status_code == 422
     assert len(client.get(API).json()["posts"]) == 3
 
 

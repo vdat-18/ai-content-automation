@@ -9,7 +9,10 @@ video ghép hoàn chỉnh và caption. Người dùng đọc **kịch bản** v�
 
 1. **Thu thập** (extension Chrome trong `extension/`): sản phẩm TikTok Shop và ảnh tham chiếu Pinterest
    gửi về `POST /api/v1/products/ingest`.
-2. **Idea → Script**: mỗi video theo **một người** trong thư viện người (ảnh tải lên một lần, dùng cho mọi
+2. **Idea → Script**: chọn kiểu video (review cá nhân, tay dùng sản phẩm, hướng dẫn từng bước, mở
+   hộp, hoặc trước và sau khi sản phẩm cho kết quả nhìn thấy được) và có thể chọn kiểu hook; mọi kiểu
+   đều mở bằng một kết quả nhìn thấy được. Các video của một sản phẩm có thể thành loạt đánh số
+   (Phần 1, 2, 3...) trong một danh sách phát TikTok. Mỗi video theo **một người** trong thư viện người (ảnh tải lên một lần, dùng cho mọi
    sản phẩm; một người là mặc định, đổi được bất cứ lúc nào; bắt buộc có ảnh). Mặt trong ảnh sinh ra khớp
    ảnh đó, quần áo và bối cảnh đổi theo từng cảnh; video giữ người nó được viết cho dù mặc định đổi.
    AI viết kịch bản (brief). Các quy tắc đã duyệt trong `config/creative_knowledge/product_ad.json` dặn AI
