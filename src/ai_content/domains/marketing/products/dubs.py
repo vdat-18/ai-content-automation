@@ -46,6 +46,7 @@ from .dubbing import (
     word_budget,
 )
 from .media_store import MediaStore, RemoteMedia
+from .originality import OutputDraft, stamp_of
 from .shortening import VoiceShortener
 from .speech import DEFAULT_VOICE, SpeechClient
 from .word_timing import word_starts
@@ -434,8 +435,40 @@ class DubService:
         assert record is not None
         return record
 
-    async def package_zip(self, dub_id: str, media_root: Path) -> bytes:
-        """The video to post, its cover and the text to post with it, in one zip."""
+    async def originality_draft(self, dub_id: str, media_root: Path) -> OutputDraft | None:
+        """The video to post as the originality guard compares it, or None before it is made.
+        Its sources are the uploaded video and the person's own part, by content, so the same
+        video uploaded twice is known."""
+        record = await self._repository.get(dub_id)
+        if record is None or not record["package"] or not record["own_seconds"]:
+            return None
+        store = self.media(media_root)
+        final = await store.fetch(f"{_folder(dub_id)}/final.mp4")
+        sources = [await store.fetch(f"{_folder(dub_id)}/{name}.mp4") for name in ("source", "own")]
+        if final is None or None in sources:
+            return None
+        clips = [
+            f"{name}:{await asyncio.to_thread(stamp_of, (path,))}"
+            for name, path in zip(("source", "own"), sources, strict=True)
+            if path is not None
+        ]
+        lines = [str(piece.get("vi") or "") for piece in record["segments"] or []]
+        return OutputDraft(
+            output_id=f"dub:{dub_id}",
+            kind="dub",
+            group_id=dub_id,
+            title=record["title"] or record["creator"],
+            files=(final,),
+            clips=tuple(clips),
+            voiceover=" ".join(lines),
+            hook=lines[0] if lines else "",
+        )
+
+    async def package_zip(
+        self, dub_id: str, media_root: Path, notes: tuple[str, ...] = ()
+    ) -> bytes:
+        """The video to post, its cover and the text to post with it, in one zip; `notes` are
+        added to the checklist."""
         video = await self.final_video(dub_id, media_root)
         record = await self._record(dub_id)
         package = record["package"]
@@ -450,7 +483,7 @@ class DubService:
                 archive.write(cover, "cover.jpg")
             archive.writestr("caption.txt", text + "\n")
             archive.writestr("source.txt", source)
-            steps = package.get("checklist") or posting_checklist(dubbed=True)
+            steps = [*(package.get("checklist") or posting_checklist(dubbed=True)), *notes]
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
 

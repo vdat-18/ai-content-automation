@@ -84,6 +84,7 @@ from .keyframes import (
 from .knowledge import approved_rules, propose_feedback
 from .media import MediaDownloadReport, download_product_media
 from .media_store import MediaStore, RemoteMedia
+from .originality import OutputDraft
 from .parsing import (
     category_from_page_url,
     is_feed_url,
@@ -2588,6 +2589,8 @@ class ProductCatalogService:
             "made_at": datetime.now(UTC).isoformat(),
             "slides": len(chosen),
             "flagged": flagged(" ".join(texts), self._flagged_words),
+            # which keyframe each slide shows, as the originality guard compares them
+            "keyframes": {str(k["shot_index"]): k["attempts"] for k in chosen},
         }
         await store.write(
             _photo_file(product_id, "post.json"), json.dumps(post, ensure_ascii=False).encode()
@@ -2602,8 +2605,11 @@ class ProductCatalogService:
             return None
         return json.loads(await store.read(relative))
 
-    async def photo_zip(self, product_id: str, media_root: Path) -> bytes | None:
-        """The slides in order, the caption and the posting checklist in one zip."""
+    async def photo_zip(
+        self, product_id: str, media_root: Path, notes: tuple[str, ...] = ()
+    ) -> bytes | None:
+        """The slides in order, the caption and the posting checklist in one zip; `notes` are
+        added to the checklist."""
         post = await self.photo_post(product_id, media_root)
         if post is None:
             return None
@@ -2613,7 +2619,7 @@ class ProductCatalogService:
         captions = package.get("captions") or []
         text = "\n\n---\n\n".join(captions) + "\n\n" if captions else ""
         text += " ".join(with_ad_hashtag(package.get("hashtags") or [])) + "\n"
-        steps = posting_checklist(photo=True, flagged=post["flagged"])
+        steps = [*posting_checklist(photo=True, flagged=post["flagged"]), *notes]
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             for number in range(1, post["slides"] + 1):
@@ -2625,9 +2631,12 @@ class ProductCatalogService:
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
 
-    async def post_zip(self, product_id: str, media_root: Path) -> bytes | None:
+    async def post_zip(
+        self, product_id: str, media_root: Path, notes: tuple[str, ...] = ()
+    ) -> bytes | None:
         """The clean video with and without music, its cover and the text for TikTok, Facebook
-        or Instagram and YouTube in one zip; None before the video and its posting package."""
+        or Instagram and YouTube in one zip; `notes` are added to the end of the checklist.
+        None before the video and its posting package."""
         record = await self._repository.get_brief(product_id)
         package = ((record or {}).get("brief") or {}).get("post_package")
         video = await self.video_file(product_id, media_root)
@@ -2644,6 +2653,7 @@ class ProductCatalogService:
             )
         steps = list(package.get("checklist") or posting_checklist())
         steps += package.get("cross_post_checklist") or []
+        steps += notes
         buffer = BytesIO()
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
             archive.write(video, "video.mp4")
@@ -2661,6 +2671,78 @@ class ProductCatalogService:
                 )
             archive.writestr("checklist.txt", "".join(f"[ ] {step}\n" for step in steps))
         return buffer.getvalue()
+
+    async def originality_drafts(self, product_id: str, media_root: Path) -> list[OutputDraft]:
+        """Every finished output of the product this project is for, in each of its projects:
+        the main video, its hook variants and replies, and the photo post."""
+        product = product_of(product_id)
+        store = self.media(media_root)
+        drafts = []
+        for record in await self._repository.list_briefs():
+            project = record["product_id"]
+            if product_of(project) != product:
+                continue
+            shots = record["brief"].get("shots") or []
+            title = str(record["brief"].get("title") or "")
+            saved = await self._read_json(media_root, _replies_file(project)) or {}
+            answers = {r["id"]: r["answer"] for r in saved.get("replies") or []}
+            hooks = [h["id"] for h in await self.hooks(project, media_root)]
+            for variant in ["", *hooks, *answers]:
+                where = video_folder(project, variant)
+                built = await self._read_json(media_root, f"{where}/video.json")
+                video = await store.fetch(f"{where}/video.mp4") if built else None
+                if built is None or video is None:
+                    continue
+                attempts = built.get("clip_attempts") or {}
+                used = sorted(int(index) for index in attempts if int(index) < len(shots))
+                said = [str(shots[index].get("voiceover") or "") for index in used]
+                opening = str(shots[used[0]].get("on_screen_text") or "") if used else ""
+                kind = "reply" if variant in answers else "hook" if variant else "video"
+                if kind == "hook" and said:
+                    said[0] = opening = str(built.get("hook") or "")
+                if kind == "reply":
+                    said, opening = [answers[variant]], ""
+                drafts.append(
+                    OutputDraft(
+                        output_id=f"video:{project}" + (f"/{variant}" if variant else ""),
+                        kind=kind,
+                        group_id=project,
+                        title=title,
+                        files=(video,),
+                        clips=tuple(
+                            f"clips/{project}/shot_{i}.mp4#{attempts[str(i)]}" for i in used
+                        ),
+                        voiceover=" ".join(said),
+                        hook=opening,
+                    )
+                )
+            post = await self.photo_post(project, media_root)
+            slides = [
+                await store.fetch(_photo_file(project, f"slide_{number}.jpg"))
+                for number in range(1, (post or {}).get("slides", 0) + 1)
+            ]
+            if post is None or None in slides:
+                continue
+            shown = {int(index): tries for index, tries in (post.get("keyframes") or {}).items()}
+            texts = [
+                str(shots[i].get("on_screen_text") or "") for i in sorted(shown) if i < len(shots)
+            ]
+            drafts.append(
+                OutputDraft(
+                    output_id=f"photos:{project}",
+                    kind="photos",
+                    group_id=project,
+                    title=title,
+                    files=tuple(slide for slide in slides if slide is not None),
+                    clips=tuple(
+                        f"keyframes/{project}/shot_{i}.jpg#{tries}"
+                        for i, tries in sorted(shown.items())
+                    ),
+                    voiceover=" ".join(texts),
+                    hook=texts[0] if texts else "",
+                )
+            )
+        return drafts
 
     async def delete_product(self, product_id: str, media_root: Path) -> bool:
         """Delete a product with its brief, images, clips and video; it is not collected again."""

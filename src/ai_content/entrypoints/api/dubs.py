@@ -15,8 +15,18 @@ from pydantic import BaseModel, Field
 from ai_content.domains.marketing.products.clips import StitchUnavailable
 from ai_content.domains.marketing.products.dubbing import DubUnavailable
 from ai_content.domains.marketing.products.dubs import DubService
+from ai_content.domains.marketing.products.originality import (
+    OriginalityGuard,
+    OriginalityUnavailable,
+    checklist_lines,
+)
 
-from .dependencies import dub_scope_for, get_dub_service, get_runtime_settings
+from .dependencies import (
+    dub_scope_for,
+    get_dub_service,
+    get_originality_guard,
+    get_runtime_settings,
+)
 
 router = APIRouter(prefix="/api/v1/dubs", tags=["dubs"])
 
@@ -281,12 +291,52 @@ async def cover(dub_id: str, service: DubService = Depends(get_dub_service)):
     return await _file(service, dub_id, "cover.jpg", "image/jpeg")
 
 
-@router.get("/{dub_id}/package")
-async def package(dub_id: str, service: DubService = Depends(get_dub_service)) -> Response:
-    """The video (own part first), cover, caption, source and checklist in one zip."""
+async def _originality(
+    service: DubService, guard: OriginalityGuard, dub_id: str
+) -> dict[str, Any] | None:
+    """The verdict on the video to post; None before it is made (it needs the own part)."""
+    draft = await service.originality_draft(dub_id, _media_root())
+    if draft is None:
+        return None
+    await guard.refresh([draft])
+    return await guard.check(draft.output_id)
+
+
+@router.get("/{dub_id}/originality")
+async def originality(
+    dub_id: str,
+    service: DubService = Depends(get_dub_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
+) -> dict[str, Any]:
+    """How much the video to post repeats the user's other outputs, with what to change; a
+    warning, never a block (the own part stays required)."""
     await _existing(service, dub_id)
     try:
-        content = await service.package_zip(dub_id, _media_root())
+        result = await _originality(service, guard, dub_id)
+    except OriginalityUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="The video to post is not made yet")
+    return result
+
+
+@router.get("/{dub_id}/package")
+async def package(
+    dub_id: str,
+    service: DubService = Depends(get_dub_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
+) -> Response:
+    """The video (own part first), cover, caption, source and checklist in one zip; the
+    checklist ends with the originality verdict."""
+    await _existing(service, dub_id)
+    try:
+        result = await _originality(service, guard, dub_id)
+    except OriginalityUnavailable as error:
+        logger.warning("No originality check for dub {}: {}", dub_id, error)
+        result = None
+    notes = tuple(checklist_lines(result)) if result else ()
+    try:
+        content = await service.package_zip(dub_id, _media_root(), notes)
     except DubUnavailable as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
     return Response(

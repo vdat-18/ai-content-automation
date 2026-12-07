@@ -39,7 +39,12 @@ def dhash(content: bytes) -> int:
     """64-bit difference hash: robust to resizing and re-compression."""
     with Image.open(io.BytesIO(content)) as image:
         gray = image.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
-    pixels = np.asarray(gray, dtype=np.int16)
+    return difference_bits(np.asarray(gray, dtype=np.int16))
+
+
+def difference_bits(pixels: np.ndarray) -> int:
+    """The difference hash of an 8x9 grey picture: whether each pixel is brighter than the one
+    to its left."""
     bits = (pixels[:, 1:] > pixels[:, :-1]).flatten()
     return int("".join("1" if bit else "0" for bit in bits), 2)
 

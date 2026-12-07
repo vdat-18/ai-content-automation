@@ -23,6 +23,11 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 from ai_content.domains.marketing.products.briefing import BriefGenerationError, BriefUnavailable
 from ai_content.domains.marketing.products.clips import StitchUnavailable
 from ai_content.domains.marketing.products.knowledge import propose_feedback
+from ai_content.domains.marketing.products.originality import (
+    OriginalityGuard,
+    OriginalityUnavailable,
+    checklist_lines,
+)
 from ai_content.domains.marketing.products.pipeline import (
     EXPECTED_STOPS,
     PipelineStopped,
@@ -45,6 +50,7 @@ from ai_content.platform.notifications import Notification
 
 from .dependencies import (
     get_creative_knowledge_service,
+    get_originality_guard,
     get_product_catalog_service,
     get_runtime_settings,
     knowledge_curator,
@@ -1100,9 +1106,17 @@ async def photo_post(
 async def photo_zip(
     product_id: str,
     service: ProductCatalogService = Depends(get_product_catalog_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
 ) -> Response:
-    """The slides in order, the caption and the posting checklist."""
-    content = await service.photo_zip(product_id, _media_root())
+    """The slides in order, the caption and the posting checklist, which ends with the
+    originality verdict; the zip is never held back by it."""
+    try:
+        result = await _originality(service, guard, product_id, "photos")
+    except OriginalityUnavailable as error:
+        logger.warning("No originality check for the photo post of {}: {}", product_id, error)
+        result = None
+    notes = tuple(checklist_lines(result)) if result else ()
+    content = await service.photo_zip(product_id, _media_root(), notes)
     if content is None:
         raise HTTPException(status_code=404, detail="No photo post yet")
     return Response(
@@ -1110,6 +1124,40 @@ async def photo_zip(
         media_type="application/zip",
         headers={"Content-Disposition": f'attachment; filename="{product_id}_photos.zip"'},
     )
+
+
+async def _originality(
+    service: ProductCatalogService, guard: OriginalityGuard, product_id: str, output: str
+) -> dict[str, Any] | None:
+    """The verdict on one output of this project, once the fingerprints of every output of the
+    product are current; None when that output is not made."""
+    drafts = await service.originality_drafts(product_id, _media_root())
+    if output == "photos":
+        output_id = f"photos:{product_id}"
+    else:
+        output_id = f"video:{product_id}" + ("" if output == "video" else f"/{output}")
+    if output_id not in {draft.output_id for draft in drafts}:
+        return None
+    await guard.refresh(drafts)
+    return await guard.check(output_id)
+
+
+@router.get("/{product_id}/originality")
+async def originality(
+    product_id: str,
+    output: str = Query("video", pattern=r"^(video|photos|hook_\d+|reply_\d+)$"),
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
+) -> dict[str, Any]:
+    """How much an output (the video, a hook variant, a reply or the photo post) repeats the
+    user's other outputs, with what to change. A warning shown before download, never a block."""
+    try:
+        result = await _originality(service, guard, product_id, output)
+    except OriginalityUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if result is None:
+        raise HTTPException(status_code=404, detail="This output is not made yet")
+    return result
 
 
 @router.get("/{product_id}/photos/{number}")
@@ -1174,9 +1222,17 @@ async def create_post_package(
 async def post_package_zip(
     product_id: str,
     service: ProductCatalogService = Depends(get_product_catalog_service),
+    guard: OriginalityGuard = Depends(get_originality_guard),
 ) -> Response:
-    """The clean video, its cover and the text to post on TikTok, Facebook and YouTube."""
-    content = await service.post_zip(product_id, _media_root())
+    """The clean video, its cover and the text to post on TikTok, Facebook and YouTube; the
+    checklist ends with the originality verdict, which never holds the zip back."""
+    try:
+        result = await _originality(service, guard, product_id, "video")
+    except OriginalityUnavailable as error:
+        logger.warning("No originality check for the video of {}: {}", product_id, error)
+        result = None
+    notes = tuple(checklist_lines(result)) if result else ()
+    content = await service.post_zip(product_id, _media_root(), notes)
     if content is None:
         raise HTTPException(
             status_code=404, detail="Stitch the video and write its caption and hashtags first"

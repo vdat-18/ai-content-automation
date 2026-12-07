@@ -182,6 +182,24 @@ product_samples = Table(
 )
 Index("ix_product_samples_product", product_samples.c.product_id)
 
+# What a finished video or photo post is made of, kept to tell a new one that repeats an earlier one
+output_fingerprints = Table(
+    "output_fingerprints",
+    metadata,
+    Column("output_id", Text, primary_key=True),  # e.g. "video:<project>/hook_1", "dub:<id>"
+    Column("kind", Text, nullable=False),
+    Column("group_id", Text, nullable=False),  # the project or dub the output belongs to
+    Column("title", Text, nullable=False, server_default=sql_text("''")),
+    Column("stamp", Text, nullable=False),  # sha256 of the output file(s) it was taken from
+    Column("clips", JSONB, nullable=False),  # ids of the clips, keyframes or sources it uses
+    Column("voiceover", Text, nullable=False, server_default=sql_text("''")),  # normalized
+    Column("hook", Text, nullable=False, server_default=sql_text("''")),  # normalized
+    Column("frames", JSONB, nullable=False),  # 64-bit difference hashes, one per second, hex
+    *_timestamps(),
+    CheckConstraint("kind IN ('video', 'hook', 'reply', 'photos', 'dub')", name="valid_kind"),
+    schema="marketing",
+)
+
 reference_images = Table(
     "reference_images",
     metadata,
