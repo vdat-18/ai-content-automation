@@ -23,7 +23,7 @@ from .briefing import HOOK_TYPES, VIDEO_FORMATS
 from .experiment_repository import PostgresExperimentRepository
 from .projects import product_of
 from .result_repository import PostgresResultRepository
-from .results import ResultConflict, ResultNotFound, analyse
+from .results import ResultConflict, ResultNotFound, analyse, at_least
 
 MIN_VARIANTS, MAX_VARIANTS = 2, 4
 MIN_MEASURED = 2
@@ -111,7 +111,9 @@ def judge(variants: list[dict[str, Any]]) -> dict[str, Any]:
         }
     ranked = sorted(rows, key=lambda r: -r["median_ratio"])
     best, second = ranked[0], ranked[1]
-    if best["median_ratio"] > 0 and best["median_ratio"] >= WIN_MARGIN * second["median_ratio"]:
+    if best["median_ratio"] > 0 and at_least(
+        best["median_ratio"], WIN_MARGIN * second["median_ratio"]
+    ):
         return {
             "status": "winner",
             "winner": best["label"],

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from typing import Any, Protocol
 
 from baml_py.baml_py import BamlError
@@ -74,7 +75,7 @@ def _hashtag(tag: str) -> str:
 
 
 def _words(text: str) -> str:
-    return " ".join(text.casefold().split())
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
 
 
 def says(text: str, phrase: str) -> bool:

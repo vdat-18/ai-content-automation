@@ -24,7 +24,7 @@ from ai_content.domains.marketing.creative_knowledge.service import CreativeKnow
 
 from .knowledge import PRODUCT_AD_SCOPE
 from .projects import product_of
-from .results import _ATTRIBUTES
+from .results import _ATTRIBUTES, at_least
 
 MIN_POSTS = 5
 MIN_PRODUCTS = 2
@@ -77,9 +77,9 @@ def find_patterns(posts: list[dict[str, Any]]) -> list[Pattern]:
             rest_median = statistics.median(rest)
             if rest_median <= 0:
                 continue
-            if median >= CLEAR_MARGIN * rest_median:
+            if at_least(median, CLEAR_MARGIN * rest_median):
                 direction = "higher"
-            elif median * CLEAR_MARGIN <= rest_median:
+            elif at_least(rest_median, median * CLEAR_MARGIN):
                 direction = "lower"
             else:
                 continue

@@ -30,7 +30,7 @@ Mỗi việc có loại, tiêu đề ngắn, lý do và một link tới trang h
 | Worth a video | Tối đa 3 sản phẩm đã thu thập có điểm cơ hội từ 50 trở lên mà chưa có kịch bản nào | Studio |
 
 **Mốc đo.** Mỗi mốc có một cửa sổ: 24 giờ (từ 24 đến 68 giờ sau khi đăng), 3 ngày (72 đến 164 giờ), 7 ngày
-(168 đến 336 giờ). Ảnh chụp số liệu nằm trong cửa sổ, kể cả sớm tới 4 giờ trước mốc, thì tính là đã đo. Quá
+(168 đến 336 giờ). Ảnh chụp số liệu nằm trong cửa sổ thì tính là đã đo; mốc 3 ngày và 7 ngày nhận cả ảnh chụp sớm tới 4 giờ trước mốc, còn mốc 24 giờ chỉ nhận từ đúng 24 giờ (số đo sớm hơn không được sổ kết quả dùng để so với mức thường). Quá
 cửa sổ thì không nhắc nữa. Mỗi bài chỉ có một việc đo tại một thời điểm, việc sắp hết hạn nhất xếp trước.
 
 **Nhịp đăng.** Tính theo tài khoản (xem phần Tài khoản); bài chưa gán tài khoản thì tính theo nền tảng.
@@ -131,6 +131,8 @@ Mỗi lần trang Today được mở (`GET /api/v1/today`), công cụ để l�
 | `measure_due` | Có bài đã tới mốc đo số liệu (xem Mốc đo) |
 | `plan_due` | Có kế hoạch chưa xong mà giờ đăng còn dưới 1 giờ nữa hoặc đã qua |
 | `sample_deadline` | Có mẫu đã nhận mà hạn đăng còn 2 ngày hoặc ít hơn, hoặc đã quá hạn |
+
+"Ngày" (hạn của mẫu, id thông báo) tính theo giờ Việt Nam (UTC+7, không có giờ mùa hè), không theo giờ của máy chủ.
 
 Id thông báo là `today-<loại>-<ngày>`, nên tải lại trang không tạo thêm; qua ngày mới thì nhắc lại nếu việc vẫn còn. Không có tiến trình chạy nền: nhắc chỉ xuất hiện khi bạn (hoặc giao diện) mở trang Today. Hạn mẫu còn có thông báo riêng của trang Samples.
 

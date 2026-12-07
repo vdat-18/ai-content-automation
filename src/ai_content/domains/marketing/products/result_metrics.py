@@ -150,6 +150,7 @@ def _seconds(compact: str) -> float | None:
 def parse_value(name: str, text: str) -> float | None:
     """The value of one metric as shown or exported, or None when it cannot be read."""
     compact = re.sub(r"\s+|%", "", _ascii(text))
+    compact = re.sub(r"^(?:vnd|d)(?=\d)", "", compact)  # a currency written before the amount
     if name == "avg_watch_seconds":
         return _seconds(compact)
     found = re.fullmatch(r"([0-9][0-9.,]*)([a-z]*)", compact)
