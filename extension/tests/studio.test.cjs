@@ -40,3 +40,8 @@ test("text without numbers, and numbers without a label, are left out", () => {
   assert.deepEqual(readPairs(["Overview", "Posted on Dec 1, 2026", "12", "Viewers"]), []);
   assert.deepEqual(readPairs(["Likes", "", "  1.2K  "]), [["Likes", "1.2K"]]);
 });
+
+test("a huge page gives at most the 300 pairs the API accepts", () => {
+  const many = Array.from({ length: 1000 }, (_, i) => [`Label ${String.fromCharCode(97 + (i % 26))}`, `${i + 1}`]).flat();
+  assert.equal(readPairs(many).length, 300);
+});

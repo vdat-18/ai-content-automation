@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AIC Collector (research)",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "description": "Sends products, reviews, post numbers, trends, search terms, comments and Douyin videos from pages you open to your local tool.",
   "permissions": [
     "storage",
@@ -33,6 +33,12 @@
         "https://shop.tiktok.com/*",
         "https://www.tiktok.com/*"
       ],
+      "exclude_matches": [
+        "https://www.tiktok.com/tiktokstudio/*",
+        "https://www.tiktok.com/@*/video/*",
+        "https://www.tiktok.com/search*",
+        "https://www.tiktok.com/inspiration*"
+      ],
       "js": [
         "hook.js"
       ],
@@ -44,6 +50,12 @@
         "https://shop.tiktok.com/*",
         "https://www.tiktok.com/*",
         "https://www.pinterest.com/*"
+      ],
+      "exclude_matches": [
+        "https://www.tiktok.com/tiktokstudio/*",
+        "https://www.tiktok.com/@*/video/*",
+        "https://www.tiktok.com/search*",
+        "https://www.tiktok.com/inspiration*"
       ],
       "js": [
         "content.js"

@@ -263,3 +263,11 @@ test("the popup learns why Douyin or the Dub page refused the video", async () =
   await wait(100);
   assert.deepEqual(rejected.store.lastDub, { stored: "refused", reason: "Use a video between 1 and 180 seconds long" });
 });
+
+test("a page tab cannot start a run, only the popup can", async () => {
+  const w = makeWorld();
+  await w.send({ type: "walker-start", urls: urls(3), concurrency: 1 }, 55);
+  await wait(5000);
+  assert.equal(w.opened.length, 0);
+  assert.equal(w.store.walker, undefined);
+});

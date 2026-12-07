@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { parseFastMoss, parseKalodata, parseCreativeCenter, parseSearchInsights, parserFor } = require("../trends.js");
+const { parseFastMoss, parseKalodata, parseCreativeCenter, parseSearchInsights, parserFor, fit } = require("../trends.js");
 
 const BLOCKS = /<\/?(main|div|p|li|ul|h\d|section|header|table|thead|tbody|tr)[^>]*>/g;
 const text = (html) =>
@@ -169,4 +169,17 @@ test("a page without rows gives nothing rather than guesses", () => {
   assert.deepEqual(parseFastMoss(empty).products, []);
   assert.deepEqual(parseSearchInsights(empty).keywords, []);
   assert.deepEqual(parseCreativeCenter(empty).keywords, []);
+});
+
+test("rows are trimmed to what the API accepts so one big page is not refused with a 422", () => {
+  const raw = Object.fromEntries(Array.from({ length: 90 }, (_, i) => [`label ${i}`, `${i}`]));
+  const row = { name: "x".repeat(400), price: "9".repeat(150), url: `https://shop.tiktok.com/${"a".repeat(2100)}`, product_ref: "123", raw };
+  const found = fit({ source: "fastmoss", products: Array.from({ length: 600 }, () => row), keywords: [{ kind: "hashtag", name: "#a", raw: {} }] });
+  assert.equal(found.products.length, 500);
+  assert.equal(found.products[0].name.length, 300);
+  assert.equal(found.products[0].price.length, 100);
+  assert.equal(Object.keys(found.products[0].raw).length, 60);
+  assert.equal("url" in found.products[0], false);
+  assert.equal(found.products[0].product_ref, "123");
+  assert.equal(found.keywords[0].kind, "hashtag");
 });

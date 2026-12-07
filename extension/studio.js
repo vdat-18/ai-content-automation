@@ -13,14 +13,16 @@
   // "For You 85.2%" on one line, as in the traffic source list
   const INLINE = /^(\D{1,40}?)\s+([\d.,]+\s*%)$/;
 
+  const MAX_LINES = 20000; // a very large page is read only up to here
+  const MAX_PAIRS = 300; // what the API accepts in one request
   const isValue = (text) => VALUE.test(text);
   const isLabel = (text) => text.length <= 40 && !/\d/.test(text);
 
   /** Label and value pairs from the page's lines of text: a label followed by its value. */
   function readPairs(lines) {
-    const clean = lines.map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
+    const clean = lines.slice(0, MAX_LINES).map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean);
     const pairs = [];
-    for (let i = 0; i < clean.length; i += 1) {
+    for (let i = 0; i < clean.length && pairs.length < MAX_PAIRS; i += 1) {
       const inline = clean[i].match(INLINE);
       if (inline) pairs.push([inline[1].trim(), inline[2]]);
       else if (isLabel(clean[i]) && i + 1 < clean.length && isValue(clean[i + 1])) {

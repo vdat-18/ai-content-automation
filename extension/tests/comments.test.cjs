@@ -51,3 +51,8 @@ test("the video link comes from the address, or from the id the Studio page carr
 test("a page without comments gives an empty list", () => {
   assert.deepEqual(parseComments({ url: VIDEO, items: [] }).comments, []);
 });
+
+test("at most 500 comments are returned, the most the API accepts", () => {
+  const items = Array.from({ length: 700 }, (_, i) => ({ text: `comment ${i}`, likes: "1", timeText: "1d", replies: [] }));
+  assert.equal(parseComments({ url: VIDEO, items }).comments.length, 500);
+});

@@ -12,6 +12,7 @@
     reply: "[data-e2e='comment-level-2'], [class*='ReplyItem' i]",
     creator: "[data-e2e*='creator'], [class*='Creator' i], [class*='AuthorBadge' i]",
   };
+  const MAX_COMMENTS = 500; // what the API accepts in one request
   const clean = (text) => String(text || "").replace(/\s+/g, " ").trim();
 
   /** A video address on the page or in its query (item_id, video_id, aweme_id): the video's link. */
@@ -37,6 +38,7 @@
       const text = clean(item.text);
       if (!text || text.length > 2000 || seen.has(text.toLowerCase())) continue;
       seen.add(text.toLowerCase());
+      if (comments.length === MAX_COMMENTS) break;
       comments.push({
         text,
         likes: clean(item.likes) || null,
@@ -60,9 +62,10 @@
     };
     const items = Array.from(document.querySelectorAll(SELECTORS.comment)).map((element) => {
       // The comment's own text, not the replies nested in it
-      const own = element.querySelector(SELECTORS.text) || element;
+      // Never the whole item as a fallback: it also holds the commenter's name
+      const own = element.matches(SELECTORS.text) ? element : element.querySelector(SELECTORS.text);
       return {
-        text: own.innerText,
+        text: own ? own.innerText : "",
         likes: text(element, SELECTORS.likes),
         timeText: text(element, SELECTORS.time),
         replies: Array.from(element.querySelectorAll(SELECTORS.reply)).map((reply) => ({ byCreator: Boolean(reply.querySelector(SELECTORS.creator)) })),
