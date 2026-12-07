@@ -9,7 +9,8 @@ Nút **Learn from results** ở panel "What wins on your account" của trang **
 `POST /api/v1/results/learn`).
 
 Code tìm các giá trị của **kiểu video, kiểu hook, nhạc, độ dài** mà các bài có tỷ số (so với mức thường
-của nền tảng) cao hơn hoặc thấp hơn rõ rệt so với **các bài còn lại**. Một giá trị chỉ được coi là quy
+của chính tài khoản đó, hoặc của nền tảng khi bài chưa gắn tài khoản; mức thường là trung vị lượt xem
+của các bài cùng tài khoản đã đo từ 24 giờ sau khi đăng, `baselines` trong `results.py`) cao hơn hoặc thấp hơn rõ rệt so với **các bài còn lại**. Một giá trị chỉ được coi là quy
 luật khi đủ cả bốn điều kiện (`domains/marketing/products/learning.py`):
 
 | Điều kiện | Ngưỡng |
@@ -67,8 +68,9 @@ Một bài thuộc nhiều nhất một phiên bản; xóa bài khỏi sổ thì
 
 ### Kết luận (`judge` trong `domains/marketing/products/experiments.py`)
 
-So **trung vị tỷ số** (lượt xem ở lần đo đầu tiên từ 24 giờ sau khi đăng, chia cho mức thường) của các bài
-đã đo của từng phiên bản:
+So **trung vị tỷ số** (lượt xem ở lần đo đầu tiên từ 24 giờ sau khi đăng, chia cho mức thường của tài khoản) của các bài
+đã đo của từng phiên bản. Khi mức thường được tính từ dưới 5 bài (`FEW_POSTS`), API trả `thin_baseline: true`
+và giao diện hiện một ghi chú mờ: tỷ số chỉ là gợi ý.
 
 1. **Too few data**: có phiên bản dưới 2 bài đã đo (`MIN_MEASURED`), tức bài chưa có số liệu từ 24 giờ
    sau khi đăng không được tính. Kết luận nêu rõ phiên bản nào còn thiếu.

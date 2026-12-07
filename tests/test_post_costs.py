@@ -116,6 +116,20 @@ def test_the_measure_is_the_latest_snapshot_from_a_day_on_else_the_latest_marked
     assert measured_snapshot(post, []) == (None, False)
 
 
+def test_an_orders_only_snapshot_does_not_hide_the_views_before_it() -> None:
+    post = _post("p", "c")
+    viewed, orders_only = _shot(post, 30, 900), _shot(post, 60, None, orders=2)
+    assert measured_snapshot(post, [viewed, orders_only]) == (viewed, False)
+    early_view, early_orders = _shot(post, 3, 100), _shot(post, 5, None, orders=1)
+    assert measured_snapshot(post, [early_view, early_orders]) == (early_view, True)
+    assert measured_snapshot(post, [orders_only]) == (None, False)
+
+
+def test_a_project_with_only_failed_requests_is_unknown_not_free() -> None:
+    costs = source_costs([_row("f", "clip", "video", 2, "failed")], PRICES)
+    assert cost_status(costs.get("f")) == "unknown"
+
+
 def test_cost_per_thousand_views_per_order_and_revenue_minus_cost() -> None:
     post = _post("p", "c")
     snapshots = [_shot(post, 30, 2000, orders=4, gmv=300000.0)]

@@ -99,6 +99,12 @@ def judge(variants: list[dict[str, Any]]) -> dict[str, Any]:
                 "median_ratio": round(statistics.median(ratios), 2) if ratios else None,
             }
         )
+    thin = any(p.get("thin_baseline") for v in variants for p in v["posts"] if p["ratio"] is not None)
+    verdict = _verdict(rows)
+    return {**verdict, "thin_baseline": thin}
+
+
+def _verdict(rows: list[dict[str, Any]]) -> dict[str, Any]:
     lacking = [r for r in rows if r["measured"] < MIN_MEASURED]
     if lacking:
         names = ", ".join(f"{r['label']} ({r['measured']} of {MIN_MEASURED})" for r in lacking)
@@ -308,6 +314,7 @@ class ExperimentService:
                                 "posted_at": p["posted_at"],
                                 "age_days": p["age_days"],
                                 "ratio": p["ratio"],
+                                "thin_baseline": p["thin_baseline"],
                                 "checkpoints": checkpoints(p, now),
                             }
                             for p in linked

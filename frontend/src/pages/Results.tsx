@@ -82,7 +82,7 @@ export function ResultsPage() {
 
       <CostCard />
       <HooksCard />
-      <WhatWins wins={ledger.data.wins} />
+      <WhatWins wins={ledger.data.wins} thinBaseline={ledger.data.thin_baseline} />
 
       {accounts.length > 0 && (
         <label className="field" style={{ maxWidth: 280 }}>
@@ -348,7 +348,7 @@ function ImportCsv({ run, busy, report, error }: { run: (csv: string) => void; b
   );
 }
 
-function WhatWins({ wins }: { wins: Ledger["wins"] }) {
+function WhatWins({ wins, thinBaseline }: { wins: Ledger["wins"]; thinBaseline: boolean }) {
   const learn = useLearnFromResults();
   const rules = useQuery({ queryKey: ["creative-knowledge"], queryFn: ({ signal }) => pilotApi.creativeKnowledge(undefined, signal) });
   const waiting = (rules.data?.items ?? []).filter((item) => item.status === "proposed" && item.source_refs.some((ref) => ref.startsWith("results:"))).length;
@@ -359,6 +359,7 @@ function WhatWins({ wins }: { wins: Ledger["wins"] }) {
     <section className="card stack" style={{ padding: 18 }}>
       <h2>What wins on your account</h2>
       <p className="small muted">Median of each post's views divided by your usual views: above 1 beats your usual result. Groups marked "few" have too few posts to trust yet.</p>
+      {thinBaseline && <p className="small muted">Your usual views are built from fewer than 5 posts, so these numbers are a rough hint.</p>}
       <div className="row">
         <button className="btn btn-sm" disabled={learn.isPending} onClick={() => learn.mutate()}><Sparkles size={14} aria-hidden="true" />Learn from results</button>
         <span className="small muted">

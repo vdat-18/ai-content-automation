@@ -8,6 +8,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from loguru import logger
+
 LINE_OCTETS = 75
 EVENT_LENGTH = timedelta(minutes=15)
 ALARM_BEFORE = "-PT30M"
@@ -81,7 +83,11 @@ def build_ics(plans: list[dict[str, Any]], now: datetime, today_url: str) -> str
         "X-WR-CALNAME:Posting calendar",
     ]
     for plan in plans:
-        if plan["status"] == "planned":
+        if plan["status"] != "planned":
+            continue
+        try:
             lines += _event(plan, now, today_url)
+        except OverflowError:
+            logger.warning("Plan {} has a date outside the calendar range; skipped", plan["plan_id"])
     lines.append("END:VCALENDAR")
     return "".join(fold(line) + "\r\n" for line in lines)

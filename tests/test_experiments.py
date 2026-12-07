@@ -32,6 +32,12 @@ def _variant(label: str, *ratios: float | None) -> dict[str, Any]:
 # The verdict
 
 
+def test_the_verdict_says_when_the_baseline_is_thin() -> None:
+    thin = {"label": "a", "posts": [{"ratio": 1.0, "thin_baseline": True}] * 2}
+    assert judge([thin, _variant("b", 1.0, 1.0)])["thin_baseline"] is True
+    assert judge([_variant("a", 1.0, 1.0), _variant("b", 1.0, 1.0)])["thin_baseline"] is False
+
+
 def test_a_variant_with_fewer_than_two_measured_posts_gives_too_few_data() -> None:
     verdict = judge([_variant("shock", 2.0, 2.1), _variant("story", 1.0, None)])
     assert verdict["status"] == "too_few_data"

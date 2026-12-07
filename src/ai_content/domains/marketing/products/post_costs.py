@@ -26,6 +26,8 @@ def source_costs(rows: list[dict[str, Any]], prices: dict[str, int]) -> dict[str
         by_source[row["run_id"]].append(row)
     costs = {}
     for source, source_rows in by_source.items():
+        if all(row["status"] != "succeeded" for row in source_rows):
+            continue  # only failed requests: nothing was delivered, so the cost is unknown
         ledger = cost_ledger(source_rows, 0, prices)
         costs[source] = {"vnd": ledger["vnd"], "unpriced_requests": ledger["unpriced_requests"]}
     return costs
@@ -41,12 +43,13 @@ def cost_status(entry: dict[str, int] | None) -> str:
 def measured_snapshot(
     post: dict[str, Any], snapshots: list[dict[str, Any]]
 ) -> tuple[dict[str, Any] | None, bool]:
-    """The latest snapshot taken 24 hours or more after posting; failing that the latest one,
-    marked early."""
-    late = [s for s in snapshots if s["captured_at"] - post["posted_at"] >= MEASURE_AGE]
+    """The latest snapshot with views taken 24 hours or more after posting; failing that the
+    latest one with views, marked early."""
+    viewed = [s for s in snapshots if s["views"] is not None]
+    late = [s for s in viewed if s["captured_at"] - post["posted_at"] >= MEASURE_AGE]
     if late:
         return late[-1], False
-    return (snapshots[-1], True) if snapshots else (None, False)
+    return (viewed[-1], True) if viewed else (None, False)
 
 
 def post_cost(

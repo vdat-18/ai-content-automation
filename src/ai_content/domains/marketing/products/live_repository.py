@@ -82,6 +82,16 @@ class PostgresLiveRepository:
         async with self._engine.begin() as connection:
             return (await connection.execute(statement)).rowcount > 0
 
+    async def claim(self, live_id: str, message: str) -> bool:
+        """Mark the recording as running unless it already is; one caller wins a race."""
+        statement = (
+            update(live_projects)
+            .where(live_projects.c.live_id == live_id, live_projects.c.status != "running")
+            .values(status="running", message=message, updated_at=func.now())
+        )
+        async with self._engine.begin() as connection:
+            return (await connection.execute(statement)).rowcount > 0
+
     async def delete(self, live_id: str) -> bool:
         async with self._engine.begin() as connection:
             result = await connection.execute(

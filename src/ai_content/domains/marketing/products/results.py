@@ -255,6 +255,7 @@ def analyse(
         own = by_post[post["post_id"]]
         reference = references[post["post_id"]]
         median = base.get(group_key(post), {}).get("median_views")
+        thin = base.get(group_key(post), {}).get("posts", 0) < FEW_POSTS
         raw_ratio = reference / median if reference is not None and median else None
         ratio = None if raw_ratio is None else round(raw_ratio, 2)
         rates = daily_views(post, own)
@@ -275,6 +276,7 @@ def analyse(
                 "latest": latest,
                 "reference_views": reference,
                 "ratio": ratio,
+                "thin_baseline": thin,
                 "daily_views": rates,
                 "flag": reason and {"reason": reason, **suggestion(post, latest, reason)},
                 **(
@@ -287,6 +289,7 @@ def analyse(
     return {
         "posts": described,
         "baselines": base,
+        "thin_baseline": any(entry["posts"] < FEW_POSTS for entry in base.values()),
         "accounts": accounts or [],
         "wins": what_wins(described),
     }

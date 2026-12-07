@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +85,17 @@ def test_the_calendar_file_holds_one_event_per_open_plan_with_an_alarm() -> None
 def test_a_plan_without_an_account_names_only_the_platform() -> None:
     text = build_ics([_described(account_label=None)], NOW, "http://x/today")
     assert "on TikTok" in text.replace("\r\n ", "")
+
+
+def test_a_plan_at_the_edge_of_the_calendar_range_is_skipped_not_fatal() -> None:
+    plans = [
+        _described(plan_id="late", planned_at=datetime.max.replace(tzinfo=UTC)),
+        _described(plan_id="early", planned_at=datetime.min.replace(tzinfo=timezone(timedelta(hours=7)))),
+        _described(plan_id="fine"),
+    ]
+    text = build_ics(plans, NOW, "http://x/today")
+    assert text.count("BEGIN:VEVENT") == 1
+    assert "UID:fine@" in text
 
 
 # Reminders

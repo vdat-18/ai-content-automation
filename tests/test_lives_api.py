@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import os
 import shutil
 import subprocess
 import zipfile
@@ -23,7 +24,7 @@ from tests.test_live_clips import MENTION, TALK, _lines
 from ai_content.domains.marketing.products.clips import video_seconds
 from ai_content.domains.marketing.products.dubbing import Segment
 from ai_content.domains.marketing.products.live_cut import picture_size
-from ai_content.domains.marketing.products.lives import LiveService
+from ai_content.domains.marketing.products.lives import LiveService, remove_stale_uploads
 from ai_content.domains.marketing.products.media_store import MediaStore
 from ai_content.domains.marketing.products.results import ResultService
 from ai_content.entrypoints.api import lives as lives_api
@@ -142,6 +143,30 @@ def test_unknown_recordings_are_not_found(client: TestClient) -> None:
     assert client.get("/api/v1/lives/nope").status_code == 404
     assert client.post("/api/v1/lives/nope/analyze").status_code == 404
     assert client.delete("/api/v1/lives/nope").status_code == 404
+
+
+def test_only_one_of_two_simultaneous_requests_claims_a_recording() -> None:
+    async def race() -> list[bool]:
+        repository = live_repository()
+        await repository.create("race1", "Live", 100)
+        return await asyncio.gather(*(repository.claim("race1", "Starting") for _ in range(5)))
+
+    assert sorted(asyncio.run(race())) == [False] * 4 + [True]
+
+
+def test_a_stale_partial_upload_is_removed_at_startup(tmp_path: Path) -> None:
+    lives = tmp_path / "lives"
+    lives.mkdir()
+    old, fresh, kept = lives / "incoming-old", lives / "incoming-new", lives / "abc" / "source.mp4"
+    kept.parent.mkdir()
+    for path in (old, fresh, kept):
+        path.write_bytes(b"x")
+    two_days_ago = old.stat().st_mtime - 2 * 24 * 3600
+    os.utime(old, (two_days_ago, two_days_ago))
+    os.utime(kept, (two_days_ago, two_days_ago))
+    assert remove_stale_uploads(tmp_path) == 1
+    assert not old.exists() and fresh.exists() and kept.exists()
+    assert remove_stale_uploads(tmp_path / "missing") == 0
 
 
 @needs_ffmpeg
