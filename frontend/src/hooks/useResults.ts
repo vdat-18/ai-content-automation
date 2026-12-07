@@ -3,6 +3,7 @@ import { deleteJson, getJson, patchJson, postJson } from "../services/http";
 import type {
   Account,
   CostSummary,
+  HookLists,
   ImportReport,
   LearnReport,
   Ledger,
@@ -24,6 +25,9 @@ export const useLedger = (account = "") =>
 
 export const useCostSummary = () =>
   useQuery({ queryKey: ["results", "costs"], queryFn: ({ signal }) => getJson<CostSummary>(`${RESULTS_API}/costs`, signal) });
+
+export const useHooks = () =>
+  useQuery({ queryKey: ["results", "hooks"], queryFn: ({ signal }) => getJson<HookLists>(`${RESULTS_API}/hooks`, signal) });
 
 export const useAccounts = () =>
   useQuery({ queryKey: ["accounts"], queryFn: ({ signal }) => getJson<{ items: Account[] }>(`${RESULTS_API}/accounts`, signal) });

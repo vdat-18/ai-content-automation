@@ -122,6 +122,7 @@ một database dùng một lần).
 - `docs/preflight.md`: danh sách "Sẵn sàng đăng chưa?" cho từng sản phẩm, kết quả Ready / Ready with warnings / Fix first.
 - `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.
 - `docs/experiments.md`: lập kế hoạch thử một thứ (kiểu hook, kiểu video, ảnh bìa, nhạc, từ khóa), gắn các bài đã đăng và đọc kết luận thận trọng; và biến các quy luật trong kết quả thành luật chờ bạn duyệt.
+- `docs/winning-hooks.md`: hook thắng và hook nên tránh từ sổ kết quả (nút Copy trên trang Results), và gợi ý kiểu hook + kiểu video cho bước viết kịch bản.
 - `docs/trend-signals.md`: tín hiệu xu hướng từ FastMoss, Kalodata, TikTok Creative Center, Search Insights và điểm cơ hội của sản phẩm.
 - `docs/keyword-and-comments.md`: gợi ý tìm kiếm của TikTok làm từ khóa, và câu hỏi/nghi ngờ trong bình luận dưới video của bạn (video trả lời, bình luận ghim).
 - `docs/daily-workflow.md`: quy trình mỗi ngày nối các công cụ: chọn sản phẩm, làm, kiểm tra, đăng, đo, học.

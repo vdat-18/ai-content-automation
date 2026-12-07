@@ -54,6 +54,7 @@ from ai_content.domains.marketing.products.speech import SpeechClient
 from ai_content.domains.marketing.products.text_embedding import TextEmbedder
 from ai_content.domains.marketing.products.today_service import TodayService
 from ai_content.domains.marketing.products.trends import TrendService
+from ai_content.domains.marketing.products.winning_hooks import hook_hint
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import (
     AIUsageRepository,
@@ -541,6 +542,14 @@ async def get_live_service(request: Request) -> AsyncIterator[LiveService]:
 async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogService]:
     """Open the product catalog service, in a request or in a background task."""
     settings = get_runtime_settings()
+    results = ResultService(
+        postgres.result_repository,
+        MediaStore(settings.data_root / "media", _remote_media(settings)),
+    )
+
+    async def winning_hint() -> str:
+        return hook_hint((await results.ledger())["posts"])
+
     yield ProductCatalogService(
         postgres.product_repository,
         _image_reviewer(settings),
@@ -565,6 +574,7 @@ async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogSe
         review_miner=_review_miner(settings),
         prices=load_prices(settings.config_dir / "model_prices.json"),
         reply_writer=_reply_writer(settings),
+        winning_hint=winning_hint,
     )
 
 

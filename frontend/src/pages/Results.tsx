@@ -17,6 +17,7 @@ import type { HookType, VideoFormat } from "../types/studio";
 import type { Account, ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 import { CommentsPanel } from "./results/CommentsPanel";
 import { CostCard } from "./results/CostCard";
+import { HooksCard } from "./results/HooksCard";
 
 const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"], ["live", "LIVE clip"]];
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
@@ -80,6 +81,7 @@ export function ResultsPage() {
       )}
 
       <CostCard />
+      <HooksCard />
       <WhatWins wins={ledger.data.wins} />
 
       {accounts.length > 0 && (

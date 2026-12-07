@@ -154,6 +154,7 @@ Index and reading order (Vietnamese): [docs/README.md](docs/README.md).
 - [docs/preflight.md](docs/preflight.md): a "Ready to post?" checklist per output (search phrase, hook length, hashtags, banned words, cover, AI mark, music licence, duplicates) with a Ready / Ready with warnings / Fix first verdict.
 - [docs/results-ledger.md](docs/results-ledger.md): where each video was posted, its numbers over time and what wins on your account.
 - [docs/experiments.md](docs/experiments.md): plan a test of one thing (hook type, format, cover, music, keyword), link the posts and read an honest verdict; and turn patterns in your results into rules you approve.
+- [docs/winning-hooks.md](docs/winning-hooks.md): the hooks that beat your usual views (with a Copy button on the Results page) and the hook type and format hint sent to the brief writer.
 - [docs/trend-signals.md](docs/trend-signals.md): trend rows from FastMoss, Kalodata, TikTok Creative Center and Search Insights, and the opportunity score of a product.
 - [docs/keyword-and-comments.md](docs/keyword-and-comments.md): TikTok search suggestions as search keywords, and the questions and doubts under your own videos (reply videos, pinned comments).
 - [docs/daily-workflow.md](docs/daily-workflow.md): the daily loop that ties the tools together: pick a product, make, check, post, measure, learn.

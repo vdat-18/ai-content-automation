@@ -119,6 +119,20 @@ export interface WinsRow {
   median_cost_per_1k_views: number | null;
 }
 
+export interface HookEntry {
+  text: string;
+  hook_type: HookType | "";
+  format: VideoFormat | "";
+  ratio: number;
+  product_title: string | null;
+}
+
+export interface HookLists {
+  wins: HookEntry[];
+  avoid: HookEntry[];
+  rules: { win_ratio: number; low_ratio: number };
+}
+
 export interface Ledger {
   posts: Post[];
   /** keyed by account id, or by platform name for posts without an account */
