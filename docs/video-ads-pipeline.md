@@ -208,6 +208,41 @@ up in a `music_licences.json` beside it). The build logs a warning for a track w
 The source of `default_bgm.wav` is not known, so it is marked `unknown`: post the version without
 music until a track with a known licence replaces it.
 
+### Search phrase and posting on other platforms
+
+Search is a growing way shoppers find videos on TikTok, and creators who rank put the same buyer
+phrase in the voice, the on-screen text, the caption, the cover and a pinned comment. So the brief
+picks one `search_keyword`: 2 to 5 everyday Vietnamese words a shopper would type in TikTok search
+(for example "máy hút bụi mini cầm tay"), from the product facts, and the first shot says it in its
+on-screen text or voice-over. It can be edited with the rest of the brief.
+
+`POST /products/{id}/post-package` reuses that phrase (an older brief without one gets a phrase
+from the model) and returns, besides the 3 captions:
+
+- `search_keyword`; every caption has it in its first sentence;
+- `hashtags`: 3 to 5 for TikTok, `#quangcao` first, then the phrase as a hashtag;
+- `cover_text`: at most 6 words for the cover picture, with the phrase;
+- `pinned_comment`: the answer to a likely buyer question, from the product facts and the script
+  only, with the phrase and no link;
+- `search_problems`: each place that lacks the phrase (shot 1, the first sentence of a caption,
+  the cover text, the pinned comment) or a cover text longer than 6 words, checked in code; the
+  Finish step shows them. Flagged words are also looked for in the cover text and pinned comment;
+- `facebook.caption` (Facebook and Instagram Reels) and `youtube.title` / `youtube.description`
+  (YouTube Shorts), made in code from the first caption with the phrase in its first sentence:
+  no product link (Facebook shows fewer posts with a link in the caption, and the TikTok Shop link
+  does not sell on YouTube), at most 5 hashtags, and a title of at most 100 characters that starts
+  with the phrase followed by the selling angle;
+- `cross_post_checklist`: upload the clean file from here to each platform, never a video
+  downloaded from TikTok (its watermark lowers reach on Facebook and Instagram); post the version
+  without music on YouTube Shorts, where copyrighted music gets a Short blocked; turn on the AI
+  label on each platform; put the cover text on the cover and pin the comment.
+
+`GET /products/{id}/post-package.zip` (`<id>_post.zip`) holds `video.mp4`, `video_no_music.mp4`
+when the video has music, `cover.jpg`, `tiktok.txt` (phrase, cover text, captions, hashtags and
+pinned comment), `facebook.txt`, `youtube.txt` and `checklist.txt` (the TikTok steps, then the
+other platforms). It answers 404 until the video is stitched and the post package written. A
+hook video changes the opening line, so it may no longer say the phrase; the main video does.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

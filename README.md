@@ -30,7 +30,9 @@ flowchart LR
    product photo and the model photo. The pipeline always stops after the master image until you
    approve it; an image the check flags is marked, and one it could not check shows "Not checked".
 4. **Finish**: image → video clips, voice-over, 9:16 stitching with stickers, captions timed to the
-   speech, and hashtags. Failed or flagged clips are listed under "Scenes that need a look".
+   speech, and hashtags. Failed or flagged clips are listed under "Scenes that need a look". The
+   posting pack repeats one buyer search phrase in the first scene, captions, cover text and a
+   comment to pin, and adds the text for Facebook/Instagram Reels and YouTube Shorts.
 
 The pipeline runs in the background, stores results and the reason it stopped (`product_pipeline_runs`),
 and always resumes from what is already done.

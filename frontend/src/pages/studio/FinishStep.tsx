@@ -58,6 +58,13 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
   if (!hasVideo) return null;
 
   const withLink = (text: string) => (link.trim() ? `${text}\n${link.trim()}` : text);
+  const copyBox = (key: string, label: string, text?: string) =>
+    text ? (
+      <div className="caption-box">
+        <p><span className="muted small">{label}</span><br />{text}</p>
+        <button className="btn btn-sm" onClick={() => copy(key, text)}><Copy size={14} aria-hidden="true" />{copied === key ? "Copied" : "Copy"}</button>
+      </div>
+    ) : null;
   return (
     <>
       <header className="page-head"><div><h1>Your video is ready</h1><p>Watch it, download it and post it on TikTok.</p></div></header>
@@ -125,8 +132,25 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
                     {`Words TikTok does not allow: ${(pack.flagged ?? []).map((item) => `${item.where} (${item.words.join(", ")})`).join("; ")}. Change them before you post.`}
                   </div>
                 )}
+                {copyBox("keyword", "Search phrase shoppers type in TikTok search", pack.search_keyword)}
+                {copyBox("cover", "Cover text", pack.cover_text)}
+                {copyBox("pin", "Comment to pin", pack.pinned_comment)}
+                {(pack.search_problems ?? []).length > 0 && (
+                  <div className="notice notice-warn">{`Search phrase: ${(pack.search_problems ?? []).join("; ")}.`}</div>
+                )}
                 <PostingChecklist steps={pack.checklist} />
                 <label className="field">Your affiliate link<input type="text" value={link} onChange={(event) => saveLink(event.target.value)} placeholder="Paste your link here" /></label>
+                {pack.facebook && pack.youtube && (
+                  <>
+                    <h2>Facebook, Instagram and YouTube</h2>
+                    <p className="muted small">Upload the clean video from here, never a video downloaded from TikTok. These texts have no product link.</p>
+                    {copyBox("fb", "Facebook and Instagram Reels caption", pack.facebook.caption)}
+                    {copyBox("yt-title", "YouTube Shorts title", pack.youtube.title)}
+                    {copyBox("yt-text", "YouTube Shorts description", pack.youtube.description)}
+                    <PostingChecklist steps={pack.cross_post_checklist} />
+                  </>
+                )}
+                <div><a className="btn" href={`${API}/${productId}/post-package.zip`}><Download size={16} aria-hidden="true" />Download posting pack</a></div>
               </>
             ) : (
               <>

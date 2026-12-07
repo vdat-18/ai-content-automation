@@ -20,7 +20,9 @@ video ghép hoàn chỉnh và caption. Người dùng đọc **kịch bản** v�
    người mẫu. Pipeline luôn dừng sau ảnh master cho tới khi bạn duyệt; ảnh bị kiểm tra đánh dấu sẽ hiện
    cảnh báo, ảnh chưa kiểm tra được hiện là "Not checked".
 4. **Finish**: clip (ảnh → video), giọng đọc, ghép video 9:16, caption và hashtag. Clip lỗi hoặc bị đánh dấu
-   nằm trong danh sách "Scenes that need a look" để làm lại hoặc dùng luôn.
+   nằm trong danh sách "Scenes that need a look" để làm lại hoặc dùng luôn. Gói đăng bài lặp lại một
+   cụm từ khoá người mua hay tìm ở cảnh đầu, caption, chữ bìa và bình luận ghim, kèm nội dung cho
+   Facebook/Instagram Reels và YouTube Shorts.
 
 Pipeline chạy nền trên server, kết quả và lý do dừng được lưu (xem `product_pipeline_runs`) và có thông báo
 khi xong. Chạy lại luôn tiếp tục từ phần đã làm, không làm lại phần đã có.
