@@ -92,6 +92,19 @@ library appears in the ads, and every image is checked against that photo.)
 3. The other keyframes are checked automatically; the user only skims and deletes bad shots.
 4. Only then are clips made (expensive).
 
+### Hook variants (A/B)
+
+Once the main video is made, the Finish step can try other opening lines on the same clips
+(`POST /products/{id}/hooks`, then `POST /products/{id}/hooks/{hook_id}/video`). The AI writes
+3 hooks of 7 words or fewer (a question, a situation, a pain and its benefit). A hook is left out
+when it says a word from `config/flagged_words.json`, a number the product data does not give, or
+the current opening line. A hook video changes only the first line (voice, caption and on-screen
+text): every clip, the captions, stickers and music follow the main video, so it costs one voice
+reading and no clip. Its files are in `videos/<id>/hook_N/` and it downloads as `<id>_hook_N.mp4`,
+so a posted video can be traced back to its hook. It carries the AI mark and the ad label like the
+main video. An opening where the person speaks gets no hooks: its words come from the filmed clip.
+Writing new hooks replaces the earlier ones and their videos.
+
 ## 8. What had to be known before coding
 
 - **The image and video models available** (names, capabilities). Minimum requirements: an image model

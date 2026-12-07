@@ -20,7 +20,7 @@ from .globals import DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIM
 class TypeBuilder(type_builder.TypeBuilder):
     def __init__(self):
         super().__init__(classes=set(
-          ["AdStructure","AlignedShot","ClipCheck","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
+          ["AdStructure","AlignedShot","ClipCheck","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","HookOption","HookOptions","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
         ), enums=set(
           []
         ), runtime=DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIME)
@@ -31,7 +31,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
     # #########################################################################
-    # Generated classes 16
+    # Generated classes 18
     # #########################################################################
 
     @property
@@ -65,6 +65,14 @@ class TypeBuilder(type_builder.TypeBuilder):
     @property
     def DubTranslation(self) -> "DubTranslationViewer":
         return DubTranslationViewer(self)
+
+    @property
+    def HookOption(self) -> "HookOptionViewer":
+        return HookOptionViewer(self)
+
+    @property
+    def HookOptions(self) -> "HookOptionsViewer":
+        return HookOptionsViewer(self)
 
     @property
     def KeyframeCheck(self) -> "KeyframeCheckViewer":
@@ -106,7 +114,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
 # #########################################################################
-# Generated classes 16
+# Generated classes 18
 # #########################################################################
 
 class AdStructureAst:
@@ -493,6 +501,88 @@ class DubTranslationProperties:
     @property
     def lines(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("lines"))
+    
+    
+
+
+class HookOptionAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("HookOption")
+        self._properties: typing.Set[str] = set([  "angle",  "text",  ])
+        self._props = HookOptionProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "HookOptionProperties":
+        return self._props
+
+
+class HookOptionViewer(HookOptionAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class HookOptionProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def angle(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("angle"))
+    
+    @property
+    def text(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("text"))
+    
+    
+
+
+class HookOptionsAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("HookOptions")
+        self._properties: typing.Set[str] = set([  "hooks",  ])
+        self._props = HookOptionsProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "HookOptionsProperties":
+        return self._props
+
+
+class HookOptionsViewer(HookOptionsAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class HookOptionsProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def hooks(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("hooks"))
     
     
 

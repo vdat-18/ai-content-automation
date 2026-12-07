@@ -248,6 +248,20 @@ class BamlSyncClient:
                 "script": script,"credit": credit,
             })
             return typing.cast(types.DubPost, __result__.cast_to(types, types, stream_types, False, __runtime__))
+    def WriteHooks(self, product_json: str,story_json: str,rules: str,count: int,
+        baml_options: BamlCallOptions = {},
+    ) -> types.HookOptions:
+        # Check if on_tick is provided
+        if 'on_tick' in baml_options:
+            __stream__ = self.stream.WriteHooks(product_json=product_json,story_json=story_json,rules=rules,count=count,
+                baml_options=baml_options)
+            return __stream__.get_final_response()
+        else:
+            # Original non-streaming code
+            __result__ = self.__options.merge_options(baml_options).call_function_sync(function_name="WriteHooks", args={
+                "product_json": product_json,"story_json": story_json,"rules": rules,"count": count,
+            })
+            return typing.cast(types.HookOptions, __result__.cast_to(types, types, stream_types, False, __runtime__))
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> types.PostingPackage:
@@ -403,6 +417,18 @@ class BamlStreamClient:
           lambda x: typing.cast(types.DubPost, x.cast_to(types, types, stream_types, False, __runtime__)),
           __ctx__,
         )
+    def WriteHooks(self, product_json: str,story_json: str,rules: str,count: int,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.BamlSyncStream[stream_types.HookOptions, types.HookOptions]:
+        __ctx__, __result__ = self.__options.merge_options(baml_options).create_sync_stream(function_name="WriteHooks", args={
+            "product_json": product_json,"story_json": story_json,"rules": rules,"count": count,
+        })
+        return baml_py.BamlSyncStream[stream_types.HookOptions, types.HookOptions](
+          __result__,
+          lambda x: typing.cast(stream_types.HookOptions, x.cast_to(types, types, stream_types, True, __runtime__)),
+          lambda x: typing.cast(types.HookOptions, x.cast_to(types, types, stream_types, False, __runtime__)),
+          __ctx__,
+        )
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> baml_py.BamlSyncStream[stream_types.PostingPackage, types.PostingPackage]:
@@ -500,6 +526,13 @@ class BamlHttpRequestClient:
             "script": script,"credit": credit,
         }, mode="request")
         return __result__
+    def WriteHooks(self, product_json: str,story_json: str,rules: str,count: int,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="WriteHooks", args={
+            "product_json": product_json,"story_json": story_json,"rules": rules,"count": count,
+        }, mode="request")
+        return __result__
     def WritePostingPackage(self, product_json: str,brief_json: str,
         baml_options: BamlCallOptions = {},
     ) -> baml_py.baml_py.HTTPRequest:
@@ -590,6 +623,13 @@ class BamlHttpStreamRequestClient:
     ) -> baml_py.baml_py.HTTPRequest:
         __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="WriteDubPost", args={
             "script": script,"credit": credit,
+        }, mode="stream")
+        return __result__
+    def WriteHooks(self, product_json: str,story_json: str,rules: str,count: int,
+        baml_options: BamlCallOptions = {},
+    ) -> baml_py.baml_py.HTTPRequest:
+        __result__ = self.__options.merge_options(baml_options).create_http_request_sync(function_name="WriteHooks", args={
+            "product_json": product_json,"story_json": story_json,"rules": rules,"count": count,
         }, mode="stream")
         return __result__
     def WritePostingPackage(self, product_json: str,brief_json: str,

@@ -5,6 +5,7 @@ import { ErrorNote, PostingChecklist } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
+import { HookVariants } from "./HookVariants";
 
 type Usage = { by_operation: { key: string; request_count: number }[] };
 const USED = { keyframe: "images", clip: "clips", voiceover: "voice readings" } as Record<string, string>;
@@ -85,6 +86,8 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
               <ErrorNote error={sendReview.error} />
             </div>
           </div>
+
+          <HookVariants productId={productId} />
 
           <div className="card pad stack">
             <h2>Caption and hashtags</h2>

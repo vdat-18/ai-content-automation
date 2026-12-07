@@ -40,6 +40,12 @@ type_map = {
     "types.DubTranslation": types.DubTranslation,
     "stream_types.DubTranslation": stream_types.DubTranslation,
 
+    "types.HookOption": types.HookOption,
+    "stream_types.HookOption": stream_types.HookOption,
+
+    "types.HookOptions": types.HookOptions,
+    "stream_types.HookOptions": stream_types.HookOptions,
+
     "types.KeyframeCheck": types.KeyframeCheck,
     "stream_types.KeyframeCheck": stream_types.KeyframeCheck,
 

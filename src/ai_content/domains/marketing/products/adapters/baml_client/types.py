@@ -41,7 +41,7 @@ def all_succeeded(checks: typing.Dict[CheckName, Check]) -> bool:
 # #########################################################################
 
 # #########################################################################
-# Generated classes (16)
+# Generated classes (18)
 # #########################################################################
 
 class AdStructure(BaseModel):
@@ -86,6 +86,13 @@ class DubPost(BaseModel):
 
 class DubTranslation(BaseModel):
     lines: typing.List["DubLine"]
+
+class HookOption(BaseModel):
+    angle: str
+    text: str
+
+class HookOptions(BaseModel):
+    hooks: typing.List["HookOption"]
 
 class KeyframeCheck(BaseModel):
     passed: bool
@@ -141,7 +148,7 @@ class StoryboardShot(BaseModel):
 
 
 # #########################################################################
-# Model rebuilds (16)
+# Model rebuilds (18)
 # #########################################################################
 # Resolve string forward references now that every model above is defined so
 # class declaration order never breaks Pydantic construction (issue #793).
@@ -155,6 +162,8 @@ CuratedRule.model_rebuild()
 DubLine.model_rebuild()
 DubPost.model_rebuild()
 DubTranslation.model_rebuild()
+HookOption.model_rebuild()
+HookOptions.model_rebuild()
 KeyframeCheck.model_rebuild()
 LabeledReference.model_rebuild()
 PostingPackage.model_rebuild()

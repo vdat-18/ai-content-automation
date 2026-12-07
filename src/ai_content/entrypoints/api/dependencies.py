@@ -24,6 +24,7 @@ from ai_content.domains.marketing.products.disclosure import load_flagged_words
 from ai_content.domains.marketing.products.dubbing import DubModel
 from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.embedding import ImageEmbedder
+from ai_content.domains.marketing.products.hooks import HookWriter
 from ai_content.domains.marketing.products.image_review import ReferenceImageReviewer
 from ai_content.domains.marketing.products.keyframe_check import KeyframeChecker
 from ai_content.domains.marketing.products.keyframes import (
@@ -331,6 +332,16 @@ def _remote_media(settings: ApiRuntimeSettings) -> S3RemoteMedia | None:
     )
 
 
+def _hook_writer(settings: ApiRuntimeSettings) -> HookWriter | None:
+    if not settings.screening_api_key:
+        return None
+    return HookWriter.from_settings(
+        base_url=settings.screening_base_url,
+        api_key=settings.screening_api_key,
+        model=settings.writer_model,
+    )
+
+
 def _posting_writer(settings: ApiRuntimeSettings) -> PostingPackageWriter | None:
     if not settings.screening_api_key:
         return None
@@ -493,6 +504,7 @@ async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogSe
         shot_aligner=_shot_aligner(settings),
         usage=AIUsageTracker(postgres.ai_usage_repository),
         flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
+        hook_writer=_hook_writer(settings),
     )
 
 

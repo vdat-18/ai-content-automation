@@ -39,6 +39,7 @@ from .briefing import (
     BriefUnavailable,
     ContentBriefWriter,
     earlier_videos,
+    product_facts,
     reference_note,
     reference_search_text,
 )
@@ -62,6 +63,7 @@ from .clips import (
 )
 from .disclosure import disclose, flagged, posting_checklist, with_ad_hashtag
 from .embedding import ImageEmbedder, cosine, dhash, download_images, hamming
+from .hooks import HookWriter, usable_hooks
 from .identity import PIN_SIZE_DIR, media_source_fingerprint
 from .image_review import ReferenceImageReviewer
 from .jumpcuts import zoom_windows
@@ -156,6 +158,10 @@ _STALE_CLIP = "The script of this scene changed after it was filmed"
 # Kept as the problem of an image or clip whose AI check could not run, so a person looks at it
 NOT_CHECKED = "Not checked: the AI check could not run"
 AI_LABEL_REMINDER = "Video này do AI tạo. Hãy bật nhãn nội dung do AI tạo khi đăng lên TikTok."
+_TALKING_OPENING = (
+    "The opening scene shows the person speaking, so its words come from the filmed clip "
+    "and another hook cannot be read over it"
+)
 KEYFRAME_REVIEW_STATUSES = frozenset({"approved", "ready", "rejected"})
 BRIEF_FIELDS = (
     "title",
@@ -234,14 +240,14 @@ VOICEOVER_TYPES = {
 }
 
 
-def video_folder(product_id: str) -> str:
-    """Where a product's video files live."""
-    return f"videos/{product_id}"
+def video_folder(product_id: str, variant: str = "") -> str:
+    """Where a product's video files live; a hook variant keeps its own files in a sub-folder."""
+    return f"videos/{product_id}" + (f"/{variant}" if variant else "")
 
 
-def find_voiceover(media_root: Path, product_id: str) -> Path | None:
+def find_voiceover(media_root: Path, product_id: str, variant: str = "") -> Path | None:
     """The voice-over file kept beside the stitched video, if there is one."""
-    folder = Path(media_root) / video_folder(product_id)
+    folder = Path(media_root) / video_folder(product_id, variant)
     return next(
         (p for ext in VOICEOVER_TYPES.values() if (p := folder / f"voiceover.{ext}").is_file()),
         None,
@@ -295,7 +301,6 @@ def _clip_prompt(shot: dict[str, Any], with_person: bool, fix: str = "") -> str:
     )
 
 
-
 def _with_category(product: dict[str, Any]) -> dict[str, Any]:
     """The category of the page the product was collected from, else the first one of its page."""
     if product.get("category"):
@@ -304,6 +309,7 @@ def _with_category(product: dict[str, Any]) -> dict[str, Any]:
     plain = unicodedata.normalize("NFKD", str(names[0]).lower().replace("đ", "d")) if names else ""
     slug = re.sub(r"[^a-z0-9]+", "-", plain.encode("ascii", "ignore").decode()).strip("-")
     return {**product, "category": slug} if slug else product
+
 
 class ProductCatalogService:
     # Every request makes its own service, so the clips being collected are kept for the process
@@ -330,7 +336,9 @@ class ProductCatalogService:
         shot_aligner: ShotAligner | None = None,
         usage: AIUsageTracker | None = None,
         flagged_words: tuple[str, ...] = (),
+        hook_writer: HookWriter | None = None,
     ) -> None:
+        self._hook_writer = hook_writer
         self._flagged_words = flagged_words
         self._usage = usage
         self._voice_shortener = voice_shortener
@@ -772,14 +780,18 @@ class ProductCatalogService:
         """
         shots = brief.get("shots") or []
         if self._text_embedder is None or self._reference_picker is None:
-            raise BriefUnavailable("No text embedding model is set up, so no reference can be chosen")
+            raise BriefUnavailable(
+                "No text embedding model is set up, so no reference can be chosen"
+            )
         try:
             vectors = await self._reference_vectors(live)
             queries = await self._text_embedder.embed(
                 [f"{shot.get('role', '')}. {shot.get('keyframe_prompt', '')}" for shot in shots]
             )
         except TextEmbeddingError as error:
-            raise BriefUnavailable(f"The reference descriptions could not be embedded: {error}") from error
+            raise BriefUnavailable(
+                f"The reference descriptions could not be embedded: {error}"
+            ) from error
         pool = [image for image in live if image["image_id"] in vectors]
         if not pool:
             # A picture only counts once the review has described it
@@ -844,9 +856,7 @@ class ProductCatalogService:
         live = await self._scene_pool()
         if not live:
             raise BriefUnavailable("No usable reference image yet; crawl Pinterest first")
-        brief["shot_references"] = await self._pick_shot_references(
-            product_id, detail, brief, live
-        )
+        brief["shot_references"] = await self._pick_shot_references(product_id, detail, brief, live)
         brief["selected_reference_ids"] = list(
             dict.fromkeys(item for item in brief["shot_references"] if item)
         )
@@ -964,7 +974,11 @@ class ProductCatalogService:
                 )
             clip = clips.get(index)
             says_words = new.get("delivery") == "talking" and _changed(old, new, "voiceover")
-            if clip and clip["status"] == "ready" and (_changed(old, new, "motion_prompt") or says_words):
+            if (
+                clip
+                and clip["status"] == "ready"
+                and (_changed(old, new, "motion_prompt") or says_words)
+            ):
                 await self._repository.save_clip({**clip, "qa_problem": _STALE_CLIP})
 
     async def list_keyframes(self, product_id: str) -> list[dict[str, Any]]:
@@ -1020,7 +1034,12 @@ class ProductCatalogService:
     async def create_persona(self, media_root: Path, name: str) -> dict[str, Any]:
         """Add a person to the library; the first one becomes the default."""
         data = await self._people(media_root)
-        person = {"id": uuid.uuid4().hex[:8], "name": name.strip(), "image_paths": [], "attempts": 0}
+        person = {
+            "id": uuid.uuid4().hex[:8],
+            "name": name.strip(),
+            "image_paths": [],
+            "attempts": 0,
+        }
         data["people"].append(person)
         data["default"] = data["default"] or person["id"]
         await self._write_json(media_root, PEOPLE_FILE, data)
@@ -1101,9 +1120,9 @@ class ProductCatalogService:
             raise KeyframeUnavailable("Approve the master keyframe (shot 0) first")
         persona_images: list[bytes] | None = None
         if record["brief"].get("with_person"):
-            persona_images = (await self.persona_photos(media_root, record["brief"].get("persona_id")))[
-                :PERSONA_PHOTOS_PER_SHOT
-            ]
+            persona_images = (
+                await self.persona_photos(media_root, record["brief"].get("persona_id"))
+            )[:PERSONA_PHOTOS_PER_SHOT]
             if not persona_images:
                 raise KeyframeUnavailable(
                     "Upload the photos of the person again, or write a new brief without a person"
@@ -1157,9 +1176,7 @@ class ProductCatalogService:
             await self._align_shot(product_id, shot_index, note, media_root)
         return await self._repository.list_keyframes(product_id)
 
-    async def _align_shot(
-        self, product_id: str, index: int, note: str, media_root: Path
-    ) -> None:
+    async def _align_shot(self, product_id: str, index: int, note: str, media_root: Path) -> None:
         """After a reviewer's change, rewrite the shot's description and motion for the new picture.
 
         The clip is filmed from the motion text and checked against the description, so both
@@ -1169,7 +1186,11 @@ class ProductCatalogService:
             return
         record = await self._repository.get_brief(product_id)
         frame = next(
-            (k for k in await self._repository.list_keyframes(product_id) if k["shot_index"] == index),
+            (
+                k
+                for k in await self._repository.list_keyframes(product_id)
+                if k["shot_index"] == index
+            ),
             None,
         )
         shots = list((record or {}).get("brief", {}).get("shots") or [])
@@ -1178,13 +1199,21 @@ class ProductCatalogService:
         image = await self.media(media_root).read(frame["image_path"])
         aligned = await self._shot_aligner.align(shots[index], image, note)
         if aligned is None:
-            await self._log(product_id, "keyframe", "warning", "The scene text could not be matched to the new picture", index)
+            await self._log(
+                product_id,
+                "keyframe",
+                "warning",
+                "The scene text could not be matched to the new picture",
+                index,
+            )
             return
         shots[index] = {**shots[index], **aligned}
         await self._repository.save_brief(
             product_id, record["user_idea"], {**record["brief"], "shots": shots}, record["status"]
         )
-        await self._log(product_id, "keyframe", "ok", "Rewrote the scene text to match the new picture", index)
+        await self._log(
+            product_id, "keyframe", "ok", "Rewrote the scene text to match the new picture", index
+        )
 
     async def _shot_references(self, brief: dict[str, Any], wanted: list[int]) -> dict[int, bytes]:
         """The picture of the reference chosen for each wanted shot, when it has one."""
@@ -1323,7 +1352,9 @@ class ProductCatalogService:
         brief = record["brief"]
         store = self.media(media_root)
         persona = (
-            (await self.persona_photos(media_root, brief.get("persona_id")))[:PERSONA_PHOTOS_PER_SHOT]
+            (await self.persona_photos(media_root, brief.get("persona_id")))[
+                :PERSONA_PHOTOS_PER_SHOT
+            ]
             if brief.get("with_person")
             else []
         )
@@ -1499,7 +1530,9 @@ class ProductCatalogService:
             else:
                 return
         except ClipGenerationError as error:
-            logger.warning("Clip of shot {} could not be collected yet: {}", clip["shot_index"], error)
+            logger.warning(
+                "Clip of shot {} could not be collected yet: {}", clip["shot_index"], error
+            )
             return
         await self._repository.save_clip({**clip, **update})
 
@@ -1675,8 +1708,14 @@ class ProductCatalogService:
         self,
         product_id: str,
         media_root: Path,
+        *,
+        variant: str = "",
+        hook: str = "",
     ) -> dict[str, Any] | None:
-        """Read each approved shot's voice-over so its words start with the shot."""
+        """Read each approved shot's voice-over so its words start with the shot.
+
+        A hook variant reads `hook` in place of the opening line and keeps its files apart.
+        """
         record = await self._repository.get_brief(product_id)
         if record is None:
             return None
@@ -1712,8 +1751,12 @@ class ProductCatalogService:
             segments.append(
                 Reading(str(shot.get("voiceover") or ""), shot_seconds(CLIP_SECONDS), guide)
             )
+        if hook:
+            if segments[0].guide is not None:
+                raise KeyframeUnavailable(_TALKING_OPENING)
+            segments[0] = replace(segments[0], text=hook)
         store = self.media(media_root)
-        where = video_folder(product_id)
+        where = video_folder(product_id, variant)
         folder = store.path(where)
         folder.mkdir(parents=True, exist_ok=True)
         for extension in VOICEOVER_TYPES.values():
@@ -1741,13 +1784,16 @@ class ProductCatalogService:
         try:
             lengths = await read_all()
             shortened = await self._shorten_long_lines(segments, lengths, planned)
+            if hook:  # the hook is the one thing a variant changes; it is already short
+                shortened.pop(0, None)
             if shortened:
                 segments[:] = [
                     replace(r, text=shortened.get(i, r.text)) for i, r in enumerate(original)
                 ]
-                await self._save_voiceover_lines(
-                    product_id, record, {approved[i]: text for i, text in shortened.items()}
-                )
+                if not variant:
+                    await self._save_voiceover_lines(
+                        product_id, record, {approved[i]: text for i, text in shortened.items()}
+                    )
                 lengths = await read_all()
             await store.push(f"{where}/voiceover.mp3")
             heard = {
@@ -1780,6 +1826,7 @@ class ProductCatalogService:
                 voice or "",
                 words,
                 shares,
+                variant=variant,
             )
         except (SpeechError, StitchUnavailable) as error:
             raise KeyframeUnavailable(f"The voice-over could not be made: {error}") from error
@@ -1825,7 +1872,9 @@ class ProductCatalogService:
             return {}
         rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
         found: dict[int, str] = {}
-        for i, (reading, length, seconds) in enumerate(zip(segments, lengths, planned, strict=True)):
+        for i, (reading, length, seconds) in enumerate(
+            zip(segments, lengths, planned, strict=True)
+        ):
             if (
                 length <= seconds * MAX_SPEEDUP
                 or reading.guide is not None
@@ -1855,8 +1904,13 @@ class ProductCatalogService:
         captions: bool = False,
         stickers: bool = False,
         music: bool = True,
+        *,
+        variant: str = "",
+        hook: str = "",
     ) -> str | None:
         """Stitch the ready clips of approved shots, in story order, into one mp4.
+
+        A hook variant says and shows `hook` in place of the opening line, in its own folder.
 
         Captions are only burned into the picture when asked for, since the text can cover the
         product. They show the voice-over words as they are spoken; a shot whose voice-over was
@@ -1873,7 +1927,7 @@ class ProductCatalogService:
         used: dict[int, int] = {}
         spoken_texts: list[str] = []
         scripts: list[tuple[int, str]] = []  # per part: its shot number and what the voice says
-        where = video_folder(product_id)
+        where = video_folder(product_id, variant)
         made = (await self._read_json(media_root, f"{where}/voiceover.json")) or {}
         heard = made.get("speech_seconds") or {}
         held = made.get("shot_seconds") or {}
@@ -1882,6 +1936,8 @@ class ProductCatalogService:
         for index, shot in enumerate(shots):
             if keyframes.get(index, {}).get("status") != "approved":
                 continue
+            if hook and not parts:  # a hook variant only changes the opening line
+                shot = {**shot, "voiceover": hook, "on_screen_text": hook}
             clip = clips.get(index)
             if clip is None or clip["status"] != "ready":
                 raise StitchUnavailable(f"The clip for shot {index + 1} is not ready yet")
@@ -1918,7 +1974,7 @@ class ProductCatalogService:
         relative = f"{where}/video.mp4"
         store = self.media(media_root)
         await store.fetch_first([f"{where}/voiceover.{ext}" for ext in VOICEOVER_TYPES.values()])
-        voice = find_voiceover(media_root, product_id)
+        voice = find_voiceover(media_root, product_id, variant)
         shown: list[list[str]] = [[] for _ in parts]
         with tempfile.TemporaryDirectory() as scratch:
             font = caption_font()
@@ -1952,6 +2008,7 @@ class ProductCatalogService:
                 "music": music,
                 "stickers": [kind for kinds in shown for kind in kinds],
                 "disclosure": {"ai_mark": True, "ad_label": ad_label},
+                "hook": hook,
                 "seconds": round(sum(shot_seconds(p.duration) for p in parts), 1),
                 "clip_attempts": used,
                 "voice": await self._read_json(media_root, f"{where}/voiceover.json"),
@@ -1962,9 +2019,97 @@ class ProductCatalogService:
             "video",
             "ok",
             f"Stitched {len(parts)} clip(s), voice-over {'yes' if voice else 'no'}, "
-            f"captions {'yes' if captions else 'no'}",
+            f"captions {'yes' if captions else 'no'}" + (f", hook {variant}" if variant else ""),
         )
         return relative
+
+    async def _opening(self, product_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """The brief and its first approved shot, which a hook replaces the line of."""
+        record = await self._repository.get_brief(product_id)
+        if record is None:
+            return None
+        keyframes = {k["shot_index"]: k for k in await self._repository.list_keyframes(product_id)}
+        shots = record["brief"].get("shots") or []
+        first = next(
+            (s for i, s in enumerate(shots) if keyframes.get(i, {}).get("status") == "approved"),
+            None,
+        )
+        if first is None:
+            raise KeyframeUnavailable("Approve at least one keyframe first")
+        if first.get("delivery") == "talking":
+            raise KeyframeUnavailable(_TALKING_OPENING)
+        return record, first
+
+    async def write_hooks(self, product_id: str, media_root: Path) -> list[dict[str, Any]] | None:
+        """Write other opening lines for the brief and keep them, replacing the earlier ones and
+        their videos; None without a brief."""
+        opening = await self._opening(product_id)
+        detail = await self._repository.get_detail(product_id)
+        if opening is None or detail is None:
+            return None
+        if self._hook_writer is None:
+            raise KeyframeUnavailable("The AI model is not configured (AIC_SCREENING_API_KEY)")
+        record, first = opening
+        line = str(first.get("voiceover") or "")
+        rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
+        written = await self._hook_writer.write(detail, record["brief"], line, rules.text)
+        await self._count_call(product_id, "hooks", "llm", self._hook_writer)
+        hooks = usable_hooks(written or [], product_facts(detail), self._flagged_words, line)
+        if not hooks:
+            raise KeyframeUnavailable(
+                "No hook passed the checks (7 words or fewer, no flagged words, no number the "
+                "product data does not give); try again"
+            )
+        store = self.media(media_root)
+        for old in await self.hooks(product_id, media_root):
+            await store.remove_tree(video_folder(product_id, old["id"]))
+        stored = [{"id": f"hook_{n}", **hook} for n, hook in enumerate(hooks, start=1)]
+        await self._write_json(
+            media_root, f"{video_folder(product_id)}/hooks.json", {"opening": line, "hooks": stored}
+        )
+        await self._log(product_id, "hooks", "ok", f"Wrote {len(stored)} hook(s)")
+        return await self.hooks(product_id, media_root)
+
+    async def hooks(self, product_id: str, media_root: Path) -> list[dict[str, Any]]:
+        """The saved hooks, each with whether its video has been made."""
+        saved = await self._read_json(media_root, f"{video_folder(product_id)}/hooks.json")
+        store = self.media(media_root)
+        return [
+            {
+                **hook,
+                "built": await store.exists(f"{video_folder(product_id, hook['id'])}/video.mp4"),
+            }
+            for hook in (saved or {}).get("hooks") or []
+        ]
+
+    async def build_hook_video(
+        self,
+        product_id: str,
+        media_root: Path,
+        hook_id: str,
+    ) -> str | None:
+        """Make the video of one saved hook from the clips already made: the opening line is read
+        again and nothing else changes (captions, stickers and music follow the main video), so
+        no clip is filmed."""
+        hook = next(
+            (h for h in await self.hooks(product_id, media_root) if h["id"] == hook_id), None
+        )
+        if hook is None:
+            return None
+        main = await self._read_json(media_root, f"{video_folder(product_id)}/video.json")
+        if main is None:
+            raise KeyframeUnavailable("Make the main video first; a hook changes only its opening")
+        await self._opening(product_id)  # the opening may have become a talking shot since
+        await self.create_voiceover(product_id, media_root, variant=hook_id, hook=hook["text"])
+        return await self.build_video(
+            product_id,
+            media_root,
+            bool(main.get("captions")),
+            bool(main.get("stickers")),
+            bool(main.get("music", True)),
+            variant=hook_id,
+            hook=hook["text"],
+        )
 
     async def _write_json(self, media_root: Path, relative: str, data: dict[str, Any]) -> None:
         await self.media(media_root).write(relative, json.dumps(data, ensure_ascii=False).encode())
@@ -1985,12 +2130,14 @@ class ProductCatalogService:
         voice_id: str = "",
         words: dict[str, list[float]] | None = None,
         heard_share: dict[str, float] | None = None,
+        *,
+        variant: str = "",
     ) -> None:
         """Remember which voice read the voice-over, how long each shot's words are heard and,
         when measured, when each word starts."""
         await self._write_json(
             media_root,
-            f"{video_folder(product_id)}/voiceover.json",
+            f"{video_folder(product_id, variant)}/voiceover.json",
             {
                 "voice": voice,
                 "voice_id": voice_id,
@@ -2123,7 +2270,9 @@ class ProductCatalogService:
         store = self.media(media_root)
         for folder in _WORK_FOLDERS:
             await store.remove_tree(f"{folder}/{product_id}")
-        await self._log(product_id, "brief", "reset", "Started over: the script and all made files were removed")
+        await self._log(
+            product_id, "brief", "reset", "Started over: the script and all made files were removed"
+        )
         return True
 
     async def set_image_status(self, image_id: str, status: str) -> bool:
