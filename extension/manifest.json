@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AIC Collector (research)",
   "version": "0.11.0",
-  "description": "Captures product and review data from pages in your own Chrome and sends it to a local collector, and sends a Douyin video you are watching to the Dub page. Pauses for you at any security check or login.",
+  "description": "Sends products, reviews, post numbers, trends and Douyin videos from pages you open to your local tool. Pauses at any login check.",
   "permissions": [
     "storage",
     "notifications",
