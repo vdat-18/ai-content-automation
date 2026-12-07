@@ -67,19 +67,25 @@ def _amount(text: str | None, name: str) -> tuple[float | None, float]:
     return parse_value(name, re.sub(r"[₫$]|^đ", "", first).strip()), sign
 
 
+# The columns' room: a number beyond it is read as missing instead of failing the whole capture
+_MAX_COUNT = 10**15
+_MAX_PERCENT = 9999.0
+_MAX_PRICE = 10**13
+
+
 def count(text: str | None) -> int | None:
     value, _ = _amount(text, "views")
-    return None if value is None else int(value)
+    return None if value is None or value > _MAX_COUNT else int(value)
 
 
 def percent(text: str | None) -> float | None:
     value, sign = _amount(text, "completion_rate")
-    return None if value is None else round(sign * value, 2)
+    return None if value is None or value > _MAX_PERCENT else round(sign * value, 2)
 
 
 def price(text: str | None) -> float | None:
     value, _ = _amount(text, "gmv")
-    return None if value is None else round(value, 2)
+    return None if value is None or value > _MAX_PRICE else round(value, 2)
 
 
 def flag(text: str | bool | None) -> bool | None:

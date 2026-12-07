@@ -142,11 +142,30 @@ class VideoClient:
         return response.content
 
 
+# A hung ffmpeg would hold the one working slot of the LIVE and dub jobs forever
+_FFMPEG_SECONDS = 1800
+_FFPROBE_SECONDS = 120
+
+
+async def _finish(process: asyncio.subprocess.Process, seconds: float) -> tuple[bytes, bytes]:
+    """The output of a process, which is killed when it takes longer than `seconds`."""
+    try:
+        return await asyncio.wait_for(process.communicate(), seconds)
+    except TimeoutError:
+        process.kill()
+        await process.wait()
+        raise
+
+
 async def _run(*args: str, cwd: Path | None = None) -> None:
     process = await asyncio.create_subprocess_exec(
         *args, stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE, cwd=cwd
     )
-    _, stderr = await process.communicate()
+    try:
+        _, stderr = await _finish(process, _FFMPEG_SECONDS)
+    except TimeoutError as error:
+        logger.warning("ffmpeg took longer than {} s and was stopped", _FFMPEG_SECONDS)
+        raise StitchUnavailable("ffmpeg took too long and was stopped") from error
     if process.returncode:
         logger.warning("ffmpeg failed: {}", stderr.decode(errors="replace")[-500:])
         raise StitchUnavailable("ffmpeg could not process the clips")
@@ -184,7 +203,10 @@ async def video_seconds(video: Path) -> float:
         "ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
         str(video), stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
     )  # fmt: skip
-    stdout, _ = await process.communicate()
+    try:
+        stdout, _ = await _finish(process, _FFPROBE_SECONDS)
+    except TimeoutError:
+        return 0.0
     try:
         return float(stdout.decode().strip())
     except ValueError:

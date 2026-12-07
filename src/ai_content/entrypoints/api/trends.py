@@ -10,11 +10,13 @@ from pydantic import BaseModel, Field
 from ai_content.domains.marketing.products.trends import TrendService
 
 from .dependencies import get_trend_service
+from .uploads import Clipped200, Clipped500
 
 router = APIRouter(prefix="/api/v1/trends", tags=["trends"])
 
 _URL = r"^https?://\S+$"
 _SHOWN = Field(default=None, max_length=100)  # a value as the page showed it
+_Raw = dict[Clipped200, Clipped500]
 
 
 class ProductRow(BaseModel):
@@ -32,7 +34,7 @@ class ProductRow(BaseModel):
     creators: str | None = _SHOWN
     livestreams: str | None = _SHOWN
     free_sample: str | None = _SHOWN
-    raw: dict[str, str] = Field(default_factory=dict, max_length=60)
+    raw: _Raw = Field(default_factory=dict, max_length=60)
 
 
 class KeywordRow(BaseModel):
@@ -42,7 +44,7 @@ class KeywordRow(BaseModel):
     popularity_change: str | None = _SHOWN
     posts: str | None = _SHOWN
     content_gap: bool | None = None
-    raw: dict[str, str] = Field(default_factory=dict, max_length=60)
+    raw: _Raw = Field(default_factory=dict, max_length=60)
 
 
 class PageCapture(BaseModel):

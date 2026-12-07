@@ -32,8 +32,8 @@ def vietnam_date(moment: datetime) -> date:
     return moment.astimezone(_VIETNAM).date()
 
 
-def vietnam_today() -> date:
-    return vietnam_date(datetime.now(UTC))
+def vietnam_today(now: datetime | None = None) -> date:
+    return vietnam_date(now or datetime.now(UTC))
 
 
 Deadline = Literal["due_soon", "overdue"]

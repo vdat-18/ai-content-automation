@@ -64,6 +64,7 @@ from .dependencies import (
     notification_scope_for,
     product_catalog_scope_for,
 )
+from .uploads import read_capped
 
 router = APIRouter(prefix="/api/v1/products", tags=["products"])
 
@@ -142,11 +143,9 @@ async def upload_persona_image(
     kind = request.headers.get("content-type", "").split(";")[0].strip()
     if kind not in IMAGE_TYPES:
         raise HTTPException(status_code=415, detail=f"Use one of {sorted(IMAGE_TYPES)}")
-    content = await request.body()
+    content = await read_capped(request, MAX_PERSONA_BYTES, "The photo is larger than 10 MB")
     if not content:
         raise HTTPException(status_code=422, detail="The file is empty")
-    if len(content) > MAX_PERSONA_BYTES:
-        raise HTTPException(status_code=413, detail="The photo is larger than 10 MB")
     persona = await service.upload_persona(_media_root(), persona_id, content, add)
     if persona is None:
         raise HTTPException(status_code=404, detail="No such person")
@@ -1494,11 +1493,9 @@ async def learn_from_reference_ad(
     kind = request.headers.get("content-type", "").split(";")[0].strip()
     if kind not in VIDEO_TYPES:
         raise HTTPException(status_code=415, detail=f"Use one of {sorted(VIDEO_TYPES)}")
-    content = await request.body()
+    content = await read_capped(request, MAX_EXAMPLE_AD_BYTES, "The video is larger than 100 MB")
     if not content:
         raise HTTPException(status_code=422, detail="The file is empty")
-    if len(content) > MAX_EXAMPLE_AD_BYTES:
-        raise HTTPException(status_code=413, detail="The video is larger than 100 MB")
     try:
         rules = await service.learn_from_reference_ad(content)
     except KeyframeUnavailable as error:

@@ -28,6 +28,7 @@ from .dependencies import (
     get_originality_guard,
     get_runtime_settings,
 )
+from .uploads import read_capped
 
 router = APIRouter(prefix="/api/v1/dubs", tags=["dubs"])
 
@@ -63,11 +64,9 @@ async def upload_source(
     kind = request.headers.get("content-type", "").split(";")[0].strip()
     if kind not in VIDEO_TYPES:
         raise HTTPException(status_code=415, detail=f"Use one of {sorted(VIDEO_TYPES)}")
-    content = await request.body()
+    content = await read_capped(request, MAX_SOURCE_BYTES, "The video is larger than 150 MB")
     if not content:
         raise HTTPException(status_code=422, detail="The file is empty")
-    if len(content) > MAX_SOURCE_BYTES:
-        raise HTTPException(status_code=413, detail="The video is larger than 150 MB")
     try:
         return await service.create(
             _media_root(), content, source_url, creator, title, start=start, end=end
@@ -252,11 +251,9 @@ async def add_own_part(
     kind = request.headers.get("content-type", "").split(";")[0].strip()
     if kind not in VIDEO_TYPES:
         raise HTTPException(status_code=415, detail=f"Use one of {sorted(VIDEO_TYPES)}")
-    content = await request.body()
+    content = await read_capped(request, MAX_SOURCE_BYTES, "The video is larger than 150 MB")
     if not content:
         raise HTTPException(status_code=422, detail="The file is empty")
-    if len(content) > MAX_SOURCE_BYTES:
-        raise HTTPException(status_code=413, detail="The video is larger than 150 MB")
     try:
         updated = await service.add_own_part(dub_id, _media_root(), content)
     except ValueError as error:
