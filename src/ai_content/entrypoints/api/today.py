@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import AwareDatetime, BaseModel, Field
 
 from ai_content.domains.marketing.products.results import ResultConflict, ResultNotFound
@@ -23,9 +23,9 @@ _URL = r"^https?://\S+$"
 
 
 class NewPlan(BaseModel):
-    source_kind: Literal["video", "hook", "carousel", "reply", "silent", "dub"]
+    source_kind: Literal["video", "hook", "carousel", "reply", "silent", "dub", "live"]
     source_id: str = Field(min_length=1, max_length=200)
-    variant_id: str | None = Field(default=None, pattern=r"^(hook|reply)_\d+$")
+    variant_id: str | None = Field(default=None, pattern=r"^(hook|reply|clip)_\d+$")
     platform: Platform
     planned_at: AwareDatetime
     account_id: str | None = Field(default=None, max_length=64)
@@ -65,6 +65,19 @@ async def week(service: TodayService = Depends(get_today_service)) -> dict[str, 
 @router.get("/plans")
 async def plans(service: TodayService = Depends(get_today_service)) -> dict[str, Any]:
     return {"items": await service.plans()}
+
+
+@router.get("/plans.ics")
+async def plans_calendar(
+    request: Request, service: TodayService = Depends(get_today_service)
+) -> Response:
+    """The plans still to do as an iCalendar file for a phone calendar."""
+    body = await service.calendar_file(str(request.base_url) + "today")
+    return Response(
+        body,
+        media_type="text/calendar; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="posting-calendar.ics"'},
+    )
 
 
 @router.post("/plans", status_code=201)

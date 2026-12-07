@@ -1,9 +1,9 @@
-import { CalendarCheck, CalendarPlus, Check, SkipForward, Trash2 } from "lucide-react";
+import { CalendarCheck, CalendarPlus, Check, Download, SkipForward, Trash2 } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { useAccounts } from "../hooks/useResults";
-import { useBoard, usePlanActions, usePlans } from "../hooks/useToday";
+import { TODAY_API, useBoard, usePlanActions, usePlans } from "../hooks/useToday";
 import type { Account, Platform } from "../types/results";
 import type { Cadence, Plan, Todo, TodoKind, TodoSource } from "../types/today";
 import { WeekReview } from "./today/WeekReview";
@@ -81,6 +81,10 @@ export function TodayPage() {
         <h2 id="calendar">Posting calendar</h2>
         <p className="muted">Plan when you will post. It only reminds you here; paste the link of the post when you have made it.</p>
         <ErrorNote error={actions.add.error ?? actions.done.error ?? actions.skip.error ?? actions.remove.error} />
+        <div className="row">
+          <a className="btn btn-sm" href={`${TODAY_API}/plans.ics`} download="posting-calendar.ics"><Download size={14} aria-hidden="true" />Add to my phone calendar</a>
+          <span className="muted small">Downloads your open plans as a calendar file (30-minute alert). The tool does not post for you.</span>
+        </div>
         <PlanForm ready={ready} accounts={accounts.data?.items ?? []} chosen={chosen} onChoose={setChosen} add={actions.add.mutate} busy={actions.add.isPending} />
         <Week plans={plans.data?.items ?? []} actions={actions} />
       </section>

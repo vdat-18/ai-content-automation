@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from ai_content.platform.database.schema import (
     dub_projects,
+    live_projects,
     planned_posts,
     product_briefs,
     product_series,
@@ -83,7 +84,21 @@ class PostgresTodayRepository:
                 select(product_briefs.c.product_id, product_briefs.c.brief["title"].astext)
             )
             dubs = await connection.execute(select(dub_projects.c.dub_id, dub_projects.c.title))
-            return {key: title or "" for key, title in [*briefs.all(), *dubs.all()]}
+            lives = await connection.execute(select(live_projects.c.live_id, live_projects.c.title))
+            return {key: title or "" for key, title in [*briefs.all(), *dubs.all(), *lives.all()]}
+
+    async def live_clips(self) -> list[dict[str, Any]]:
+        """Every LIVE clip cut so far, as the output it is: (live, clip_N)."""
+        statement = select(live_projects.c.live_id, live_projects.c.clips).order_by(
+            live_projects.c.created_at, live_projects.c.live_id
+        )
+        async with self._engine.connect() as connection:
+            rows = (await connection.execute(statement)).all()
+        return [
+            {"source_kind": "live", "source_id": live_id, "variant_id": f"clip_{clip['n']}"}
+            for live_id, clips in rows
+            for clip in clips or []
+        ]
 
     async def projects(self) -> list[str]:
         """Every project (video) with a brief, oldest first."""

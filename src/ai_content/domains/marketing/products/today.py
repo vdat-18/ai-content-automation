@@ -8,7 +8,7 @@ Each rule reads one ledger and gives to-do items (kind, title, why, link):
 - `refresh`: a post the results ledger flags, with its cheapest way to try again;
 - `cadence`: how many posts went out in the last 7 days per account (per platform for posts
   without an account) against 2-5 a week;
-- `post`: a finished output that is not posted anywhere and not planned;
+- `post`: a finished output (a LIVE clip included) that is not posted anywhere and not planned;
 - `series`: the next part of a numbered series;
 - `trend`: a top-scoring trend product that has no video yet.
 
@@ -63,7 +63,7 @@ PRIORITY = {
     "series": 8,
     "trend": 9,
 }
-_RANK = {"video": 0, "carousel": 1, "hook": 2, "reply": 3, "silent": 4}
+_RANK = {"video": 0, "carousel": 1, "hook": 2, "reply": 3, "silent": 4, "live": 5}
 
 
 def output_key(kind: str, source_id: str, variant: str | None) -> tuple[str, str, str]:
@@ -76,6 +76,8 @@ def fingerprint_id(kind: str, source_id: str, variant: str | None) -> str:
         return f"photos:{source_id}"
     if kind == "dub":
         return f"dub:{source_id}"
+    if kind == "live":
+        return f"live:{source_id}/{variant}"
     return f"video:{source_id}" + (
         f"/{variant}" if variant else "/silent" if kind == "silent" else ""
     )
@@ -91,10 +93,13 @@ def output_name(kind: str, source_id: str, variant: str | None, titles: dict[str
         "silent": f"Silent version of “{title}”",
         "carousel": f"Photo post “{title}”",
         "dub": f"Dubbed video “{title}”",
+        "live": f"LIVE clip {number} of “{title}”",
     }[kind]
 
 
 def source_link(kind: str, source_id: str) -> str:
+    if kind == "live":
+        return f"/live/{source_id}"
     return f"/dub/{source_id}" if kind == "dub" else f"/studio/{source_id}"
 
 

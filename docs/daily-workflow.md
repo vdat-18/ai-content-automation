@@ -8,11 +8,11 @@ Chọn sản phẩm → Làm video → Kiểm tra trùng → Đăng → Đo 24 g
 
 ## 1. Mở trang Today mỗi sáng
 
-Trang **Today** (`docs/today-board.md`) cho biết việc gấp nhất: hàng mẫu sắp hết hạn, bài cần đo số liệu, bài nên làm mới, video đã làm xong mà chưa đăng, và phần tiếp theo của loạt video. Làm từ trên xuống.
+Trang **Today** (`docs/today-board.md`) cho biết việc gấp nhất: hàng mẫu sắp hết hạn, bài cần đo số liệu, bài nên làm mới, video đã làm xong mà chưa đăng, và phần tiếp theo của loạt video. Làm từ trên xuống. Mở trang này cũng để lại nhắc trong chuông thông báo (bài cần đo, bài đã tới giờ đăng, hạn mẫu trong 2 ngày; mỗi loại một lần mỗi ngày). Bấm **Add to my phone calendar** để tải các bài đã lên lịch vào lịch điện thoại, có báo trước 30 phút. Clip cắt từ buổi LIVE (`docs/live-clips.md`) cũng nằm trong danh sách "Ready to post" và lên lịch được.
 
 ## 2. Chọn sản phẩm (không tốn tiền)
 
-- Mở FastMoss, Kalodata hoặc TikTok Creative Center, bấm "Send these trends to the tool" trong extension. Trang **Trends** chấm điểm cơ hội cho từng sản phẩm (`docs/trend-signals.md`).
+- Mở FastMoss, Kalodata hoặc TikTok Creative Center, bấm "Send these trends to the tool" trong extension. Trang **Trends** chấm điểm cơ hội cho từng sản phẩm (`docs/trend-signals.md`); bấm **Make a video** ở dòng sản phẩm đã thu thập để bắt đầu video ngay (nút tắt, kèm lý do, nếu sản phẩm chưa khớp với sản phẩm đã thu thập).
 - Mở ô tìm kiếm TikTok, gõ tên ngành hàng, bấm nút gửi gợi ý. Chọn một cụm làm từ khoá tìm kiếm cho video (`docs/keyword-and-comments.md`).
 - Có hàng mẫu miễn phí thì ghi vào **Samples**; công cụ nhắc hạn đăng.
 

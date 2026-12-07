@@ -335,7 +335,7 @@ planned_posts = Table(
     Column("account_id", Text, ForeignKey("marketing.accounts.account_id", ondelete="SET NULL")),
     *_timestamps(),
     CheckConstraint(
-        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub')",
+        "source_kind IN ('video', 'hook', 'carousel', 'reply', 'silent', 'dub', 'live')",
         name="valid_source_kind",
     ),
     CheckConstraint(

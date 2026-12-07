@@ -25,7 +25,7 @@ Mỗi việc có loại, tiêu đề ngắn, lý do và một link tới trang h
 | Add the numbers | Bài đã đăng được 24 giờ, 3 ngày hoặc 7 ngày mà chưa có ảnh chụp số liệu nào gần mốc đó (xem bên dưới) | Results |
 | Give these another chance | Bài mà sổ kết quả đánh dấu (thấp hơn nửa mức thường, hoặc lượt xem giảm đều), kèm cách làm lại rẻ nhất | Studio hoặc Results |
 | Your posting rhythm | Số bài đăng 7 ngày qua trên mỗi tài khoản (mỗi nền tảng với bài chưa gán tài khoản) so với 2-5 bài mỗi tuần | Videos, Products hoặc Results |
-| Ready to post | Video, bài ảnh, bản im lặng, biến thể hook, video trả lời đã xong mà **chưa có bài đăng nào** và chưa có trong lịch | Studio |
+| Ready to post | Video, bài ảnh, bản im lặng, biến thể hook, video trả lời, **clip LIVE** đã xong mà **chưa có bài đăng nào** và chưa có trong lịch | Studio hoặc Live |
 | Next in your series | Phần đầu tiên của một series đánh số mà chưa có video; khi mọi phần đã xong và đã đăng thì phần kế tiếp | Studio hoặc Products |
 | Worth a video | Tối đa 3 sản phẩm đã thu thập có điểm cơ hội từ 50 trở lên mà chưa có kịch bản nào | Studio |
 
@@ -58,6 +58,11 @@ nền tảng, giờ, trạng thái `planned`, `done` hoặc `skipped`.
   vào kế hoạch. Link đã có trong sổ thì báo lỗi và kế hoạch vẫn giữ nguyên.
 - **Bỏ qua**, hoặc **xóa**. Kế hoạch đã xong hay bỏ qua hiện trong lịch thêm 14 ngày.
 - Lịch hiện theo ngày (giờ máy của bạn).
+- **Clip LIVE** (đã cắt trên trang Live, xem `docs/live-clips.md`) lên lịch được như mọi thứ khác: loại `live`, id buổi LIVE, `variant_id` dạng `clip_N`. Clip đã cắt mà chưa đăng và chưa có lịch nằm trong "Ready to post". Dấu vân tay của clip lưu dưới id `live:<id>/clip_<n>`, nên các cảnh báo bên dưới (trùng, quá nhịp, gần giống) hoạt động y như với video. Migration `e2b5d8a1c4f7` nới ràng buộc `planned_posts.source_kind` để nhận `live`.
+
+### Thêm vào lịch điện thoại
+
+Nút **Add to my phone calendar** trên trang Today tải `GET /api/v1/today/plans.ics`: tệp iCalendar chứa mọi kế hoạch **chưa xong** (mỗi kế hoạch một sự kiện: tiêu đề có tên thứ cần đăng, nền tảng và tài khoản; giờ theo UTC; nhắc trước 30 phút; mô tả có link về trang Today và ghi rõ công cụ không đăng thay bạn). Mở tệp bằng Google Calendar, Apple Calendar hoặc Outlook. Đây là tệp tải một lần, không phải lịch tự cập nhật: kế hoạch đổi giờ hay xong thì tải lại.
 
 ### Cảnh báo khi lên lịch
 
@@ -117,9 +122,21 @@ Chung cho mọi tài khoản:
 Có ít hơn 3 việc thì chỉ hiện những việc có căn cứ, không độn thêm. Khi tuần không có bài nào, bản xem lại nói
 thẳng là chưa có gì để so.
 
+## Nhắc trong ứng dụng
+
+Mỗi lần trang Today được mở (`GET /api/v1/today`), công cụ để lại nhiều nhất **một thông báo mỗi loại mỗi ngày** trong chuông thông báo (bảng `platform.notifications`, `scope_type` `workspace`, `scope_id` `today`):
+
+| Loại | Khi nào |
+|---|---|
+| `measure_due` | Có bài đã tới mốc đo số liệu (xem Mốc đo) |
+| `plan_due` | Có kế hoạch chưa xong mà giờ đăng còn dưới 1 giờ nữa hoặc đã qua |
+| `sample_deadline` | Có mẫu đã nhận mà hạn đăng còn 2 ngày hoặc ít hơn, hoặc đã quá hạn |
+
+Id thông báo là `today-<loại>-<ngày>`, nên tải lại trang không tạo thêm; qua ngày mới thì nhắc lại nếu việc vẫn còn. Không có tiến trình chạy nền: nhắc chỉ xuất hiện khi bạn (hoặc giao diện) mở trang Today. Hạn mẫu còn có thông báo riêng của trang Samples.
+
 ## Giới hạn
 
 - Danh sách "Ready to post" đọc các tệp trong kho media của từng dự án (`video.mp4`, `hooks.json`,
   `replies.json`, bản im lặng, `photos/<dự án>/post.json`), tối đa 8 việc, thứ chính của dự án trước.
 - Đổi tài khoản của một kế hoạch được (PATCH), nhưng không bỏ gán được; muốn bỏ thì xóa kế hoạch và tạo lại.
-- Không có nhắc qua thông báo đẩy; lịch chỉ hiện trên trang này.
+- Không có thông báo đẩy ra ngoài ứng dụng; nhắc chỉ hiện trên trang này, trong chuông thông báo và trong lịch điện thoại bạn đã tải về.

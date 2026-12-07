@@ -4,6 +4,7 @@ import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { useBriefs } from "../hooks/useStudio";
 import { useTrendActions, useTrends } from "../hooks/useTrends";
 import type { BriefRecord } from "../types/studio";
+import { MakeVideo } from "./trends/MakeVideo";
 import { SearchSuggestions } from "./trends/SearchSuggestions";
 import type { Factor, TrendKeyword, TrendOverview, TrendProduct, TrendSettings, TrendSource } from "../types/trends";
 
@@ -79,7 +80,7 @@ function ProductTable({ products }: { products: TrendProduct[] }) {
     <section className="card stack" style={{ padding: 18 }}>
       <h2>Products by opportunity</h2>
       <table className="table small">
-        <thead><tr><th>#</th><th>Product</th><th>Score</th><th>Why</th><th>Price</th><th>Commission</th><th>Sales 7d / 30d</th><th>Growth</th><th>Creators / videos</th><th>From</th></tr></thead>
+        <thead><tr><th>#</th><th>Product</th><th>Score</th><th>Why</th><th>Price</th><th>Commission</th><th>Sales 7d / 30d</th><th>Growth</th><th>Creators / videos</th><th>From</th><th /></tr></thead>
         <tbody>
           {products.map((product, index) => (
             <tr key={product.key}>
@@ -100,6 +101,7 @@ function ProductTable({ products }: { products: TrendProduct[] }) {
               <td>{product.growth_rate === null ? "–" : `${product.growth_rate > 0 ? "+" : ""}${product.growth_rate}%`}</td>
               <td>{`${number(product.creators)} / ${number(product.videos)}`}</td>
               <td>{`${product.sources.map((source) => SOURCES[source]).join(", ")} · ${day(product.captured_at)}`}</td>
+              <td><MakeVideo product={product} /></td>
             </tr>
           ))}
         </tbody>

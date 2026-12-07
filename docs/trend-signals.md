@@ -23,7 +23,8 @@ xem sản phẩm nào trước.
    được đọc, chỉ khi bạn bấm; extension không tự mở trang, không tự cuộn, không chạy nền.
 3. Mở trang **Trends**: sản phẩm được xếp theo điểm, mỗi phần của điểm có số điểm và lý do. Sản phẩm
    đã thu thập trong công cụ (khớp theo mã sản phẩm TikTok Shop trong link của dòng) có nhãn
-   **Collected**.
+   **Collected**. Dòng có nhãn này có nút **Make a video**: chọn sản phẩm rồi mở xưởng video như nút bắt đầu
+   ở trang Products. Dòng chưa khớp sản phẩm đã thu thập thì nút bị tắt, kèm lý do.
 4. Ở bảng từ khóa, chọn một video (dự án có kịch bản) rồi bấm **"Use this keyword"**: từ khóa đó thành
    `search_keyword` của kịch bản qua API cập nhật kịch bản có sẵn (`PUT /api/v1/products/{id}/brief`),
    giữ nguyên trạng thái duyệt; phần khác của kịch bản không đổi. Dấu `#` của hashtag được bỏ.
