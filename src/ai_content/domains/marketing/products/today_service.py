@@ -8,9 +8,13 @@ from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
 
+from ai_content.platform.notifications import Notification, NotificationRepository
+
+from .calendar_export import build_ics
 from .capture_repository import PostgresCaptureRepository
 from .media_store import MediaStore
 from .originality_repository import PostgresOriginalityRepository
+from .reminders import due_reminders, notification_id
 from .result_repository import PostgresResultRepository
 from .results import VARIANT_RULE, ResultService, check_account, variant_fits
 from .sample_repository import PostgresSampleRepository
@@ -55,6 +59,7 @@ class TodayService:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         today: Callable[[], date] = date.today,
         captures: PostgresCaptureRepository | None = None,
+        notifications: NotificationRepository | None = None,
     ) -> None:
         self._repository = repository
         self._results = results
@@ -66,27 +71,57 @@ class TodayService:
         self._now = now
         self._today = today
         self._captures = captures
+        self._notifications = notifications
 
     async def board(self) -> dict[str, Any]:
         projects = await self._repository.projects()
         ledger = await self._results.ledger()
+        samples = await self._samples.list()
+        plans = await self._repository.list_plans()
+        titles = await self._repository.titles()
+        await self._remind(ledger["posts"], plans, samples, titles)
         board = build_board(
             now=self._now(),
             today=self._today(),
             described=ledger["posts"],
             accounts=ledger["accounts"],
-            samples=await self._samples.list(),
-            plans=await self._repository.list_plans(),
+            samples=samples,
+            plans=plans,
             finished=await self._finished(projects),
             series=await self._repository.series(),
             trends=(await self._trends.overview())["products"],
             projects=projects,
-            titles=await self._repository.titles(),
+            titles=titles,
         )
         return {
             **board,
             "rules": {"weekly_min": WEEKLY_MIN, "weekly_max": WEEKLY_MAX, "close_days": CLOSE.days},
         }
+
+    async def _remind(
+        self,
+        described: list[dict[str, Any]],
+        plans: list[dict[str, Any]],
+        samples: list[dict[str, Any]],
+        titles: dict[str, str],
+    ) -> None:
+        """Leave one notification per kind and day: the id repeats, so a reload saves nothing."""
+        if self._notifications is None:
+            return
+        now, today = self._now(), self._today()
+        for reminder in due_reminders(
+            now=now, today=today, described=described, plans=plans, samples=samples, titles=titles
+        ):
+            await self._notifications.save(
+                Notification(
+                    notification_id=notification_id(reminder["kind"], today),
+                    scope_type="workspace",
+                    scope_id="today",
+                    created_at=now,
+                    updated_at=now,
+                    **reminder,
+                )
+            )
 
     async def week(self) -> dict[str, Any]:
         """The review of the last 7 days: per account, with next actions."""
@@ -104,6 +139,10 @@ class TodayService:
             comments=await self._captures.linked_comments() if self._captures else [],
             titles=await self._repository.titles(),
         )
+
+    async def calendar_file(self, today_url: str) -> str:
+        """The plans still to do as an iCalendar file."""
+        return build_ics(await self.plans(), self._now(), today_url)
 
     async def plans(self) -> list[dict[str, Any]]:
         """Plans still to do, and those done or skipped in the last 14 days, soonest first."""
@@ -222,4 +261,4 @@ class TodayService:
                 await add("reply", project, reply["id"], f"{where}/{reply['id']}/video.mp4")
             await add("silent", project, "", f"{where}/{SILENT_VARIANT}/video.mp4")
             await add("carousel", project, "", f"photos/{project}/post.json")
-        return found
+        return [*found, *await self._repository.live_clips()]
