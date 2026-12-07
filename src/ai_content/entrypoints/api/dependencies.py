@@ -33,12 +33,13 @@ from ai_content.domains.marketing.products.keyframes import (
     KeyframeImageClient,
 )
 from ai_content.domains.marketing.products.knowledge import BamlKnowledgeCurator
-from ai_content.domains.marketing.products.media_store import S3RemoteMedia
+from ai_content.domains.marketing.products.media_store import MediaStore, S3RemoteMedia
 from ai_content.domains.marketing.products.posting import PostingPackageWriter
 from ai_content.domains.marketing.products.reference_ad import AdAnalyzer
 from ai_content.domains.marketing.products.reference_picker import ShotReferencePicker
 from ai_content.domains.marketing.products.replies import ReplyWriter
 from ai_content.domains.marketing.products.reviews import ReviewMiner
+from ai_content.domains.marketing.products.samples import SampleService
 from ai_content.domains.marketing.products.service import ProductCatalogService
 from ai_content.domains.marketing.products.shortening import VoiceShortener
 from ai_content.domains.marketing.products.shot_alignment import ShotAligner
@@ -544,3 +545,14 @@ async def get_product_catalog_service(request: Request) -> AsyncIterator[Product
     """Yield the collected marketplace product catalog."""
     async with product_catalog_scope(_postgres_runtime(request)) as service:
         yield service
+
+
+async def get_sample_service(request: Request) -> AsyncIterator[SampleService]:
+    """Yield the sample ledger, which looks up finished videos in the media store."""
+    postgres = _postgres_runtime(request)
+    settings = get_runtime_settings()
+    yield SampleService(
+        postgres.sample_repository,
+        postgres.notification_repository,
+        MediaStore(settings.data_root / "media", _remote_media(settings)),
+    )

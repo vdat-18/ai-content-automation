@@ -49,6 +49,15 @@ export function putJson<T>(path: string, body: object, signal?: AbortSignal): Pr
   });
 }
 
+export function patchJson<T>(path: string, body: object, signal?: AbortSignal): Promise<T> {
+  return requestJson<T>(path, {
+    method: "PATCH",
+    signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export function putFile<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
   return requestJson<T>(path, { method: "PUT", signal, headers: { "Content-Type": file.type }, body: file });
 }
