@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download } from "lucide-react";
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
 import { OriginalityNote } from "../../components/OriginalityNote";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
@@ -63,7 +64,8 @@ function ReplyItem({ productId, reply }: { productId: string; reply: CommentRepl
 export function CommentReplies({ productId }: { productId: string }) {
   const client = useQueryClient();
   const key = ["replies", productId];
-  const [comment, setComment] = useState("");
+  // A comment sent from the Results page arrives in the navigation state, not in the address
+  const [comment, setComment] = useState((useLocation().state as { comment?: string } | null)?.comment ?? "");
   const replies = useQuery({ queryKey: key, queryFn: ({ signal }) => getJson<CommentReply[]>(`${API}/${productId}/replies`, signal) });
   const write = useMutation({
     mutationFn: () => postJson<CommentReply>(`${API}/${productId}/replies`, { comment }),

@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "AIC Collector (research)",
-  "version": "0.11.0",
-  "description": "Sends products, reviews, post numbers, trends and Douyin videos from pages you open to your local tool. Pauses at any login check.",
+  "version": "0.12.0",
+  "description": "Sends products, reviews, post numbers, trends, search terms, comments and Douyin videos from pages you open to your local tool.",
   "permissions": [
     "storage",
     "notifications",
@@ -69,6 +69,25 @@
       ],
       "js": [
         "trends.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/search*"
+      ],
+      "js": [
+        "search.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://www.tiktok.com/@*/video/*",
+        "https://www.tiktok.com/tiktokstudio/comment*"
+      ],
+      "js": [
+        "comments.js"
       ],
       "run_at": "document_idle"
     },

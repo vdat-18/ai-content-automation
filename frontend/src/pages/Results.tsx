@@ -10,6 +10,7 @@ import { getJson } from "../services/http";
 import type { DubRecord } from "../types/dub";
 import type { HookType, VideoFormat } from "../types/studio";
 import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
+import { CommentsPanel } from "./results/CommentsPanel";
 
 const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["silent", "Silent version"], ["dub", "Dubbed video"]];
 const PLATFORMS: [Platform, string][] = [["tiktok", "TikTok"], ["facebook", "Facebook"], ["instagram", "Instagram"], ["youtube", "YouTube"]];
@@ -325,6 +326,7 @@ function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
           <button className="btn btn-sm" type="submit" disabled={busy || !METRICS.some(([key]) => values[key]?.trim())}>Save numbers</button>
         </form>
       </details>
+      <CommentsPanel post={post} />
       <div className="row">
         <button className="icon-button" aria-label="Remove post" title="Remove post" disabled={busy} onClick={onRemove}><Trash2 size={16} /></button>
       </div>

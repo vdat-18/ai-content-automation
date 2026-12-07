@@ -113,5 +113,6 @@ một database dùng một lần).
 - `docs/originality-guard.md`: kiểm tra trùng lặp trước khi tải và cách sửa rẻ nhất.
 - `docs/results-ledger.md`: sổ kết quả đăng: mỗi video đăng ở đâu, số liệu theo thời gian và điều gì thắng trên tài khoản của bạn.
 - `docs/trend-signals.md`: tín hiệu xu hướng từ FastMoss, Kalodata, TikTok Creative Center, Search Insights và điểm cơ hội của sản phẩm.
+- `docs/keyword-and-comments.md`: gợi ý tìm kiếm của TikTok làm từ khóa, và câu hỏi/nghi ngờ trong bình luận dưới video của bạn (video trả lời, bình luận ghim).
 - `docs/model-limits.md`, `docs/reference-corpus-and-content-plan.md`.
 - `frontend/DEVELOPMENT.md`, `extension/README.md`.

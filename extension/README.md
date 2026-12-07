@@ -60,3 +60,17 @@ formula shown. See `docs/trend-signals.md`.
   `search-insights.html`), not the live sites. Their column names and layouts are guesses and will break
   when the sites change, so expect to adjust `trends.js`.
 - The numbers of FastMoss and Kalodata are estimates.
+
+## Search suggestions and comments
+
+- **Search suggestions**: on a TikTok search page (`www.tiktok.com/search...`) press "Send these search
+  suggestions". `search.js` reads the suggestions in the search box and the "Others searched for" and
+  "Related searches" sections and sends them with the query to `POST /api/v1/keywords/capture`. The Trends
+  page lists them with "Use as search keyword".
+- **Comments**: on one of your own videos or the TikTok Studio comments page press "Send these comments".
+  `comments.js` reads the text, likes, time text and whether you replied (never the commenter's name) and
+  sends them with the video link to `POST /api/v1/comments/capture`; the Results page shows them under the
+  post. On the Studio page without a video id in its address, paste the video link in the popup.
+- Both run only when you press the button and read only the open page. Their selectors are guesses, tested
+  on hand-written pages (`tests/fixtures/search-suggestions.html`, `video-comments.html`), not the live
+  site; expect to adjust `search.js` and `comments.js`. See `docs/keyword-and-comments.md`.
