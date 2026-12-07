@@ -179,8 +179,15 @@ def compare(target: dict[str, Any], other: dict[str, Any]) -> dict[str, Any]:
         "visual": visual,
         "voice": voice,
         "same_hook": same_hook,
-        "score": _PICTURE * picture + _VOICE * voice + _HOOK * same_hook,
+        # rounded so that a score meant to be exactly 0.9 (0.6 + 0.3) is not 0.8999999999999999
+        "score": round(_PICTURE * picture + _VOICE * voice + _HOOK * same_hook, 6),
     }
+
+
+def percent(score: float) -> int:
+    """The score as a whole percent, rounded down so that "49%" is always "different" and "89%"
+    never reads as a duplicate."""
+    return int(score * 100 + 1e-6)
 
 
 def display_name(fingerprint: dict[str, Any]) -> str:
@@ -248,7 +255,7 @@ def verdict(target: dict[str, Any], others: list[dict[str, Any]]) -> dict[str, A
         return {
             "level": _DIFFERENT,
             "verdict": "Khác biệt",
-            "percent": round(best[0]["score"] * 100) if best else 0,
+            "percent": percent(best[0]["score"]) if best else 0,
             "match": None,
             "reasons": [],
             "fixes": [],
@@ -256,15 +263,13 @@ def verdict(target: dict[str, Any], others: list[dict[str, Any]]) -> dict[str, A
             "compared": len(others),
         }
     parts, other = best
-    percent = round(parts["score"] * 100)
+    shown = percent(parts["score"])
     name = display_name(other)
     duplicate = parts["score"] >= SAME
     return {
         "level": _DUPLICATE if duplicate else _NEAR_LEVEL,
-        "verdict": f"Trùng với {name} ({percent}%)"
-        if duplicate
-        else f"Gần giống {name} ({percent}%)",
-        "percent": percent,
+        "verdict": f"Trùng với {name} ({shown}%)" if duplicate else f"Gần giống {name} ({shown}%)",
+        "percent": shown,
         "match": {"output_id": other["output_id"], "kind": other["kind"], "name": name},
         "reasons": _reasons(target, parts),
         "fixes": _fixes(target["kind"], parts),

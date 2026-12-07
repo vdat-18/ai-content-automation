@@ -22,7 +22,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .originality import NEAR, SAME, compare, display_name
+from .originality import NEAR, SAME, compare, display_name, percent
 from .projects import product_of
 from .results import group_key
 from .samples import deadline_state
@@ -39,7 +39,7 @@ APART = timedelta(hours=24)
 PLAN_LOOKAHEAD = timedelta(hours=24)
 # Hours after posting: when a measurement is due, from when a snapshot counts for it, and when the
 # window closes (the next one takes over)
-MEASURE_WINDOWS = ((24, 20, 68, "24 hours"), (72, 68, 164, "3 days"), (168, 164, 336, "7 days"))
+MEASURE_WINDOWS = ((24, 24, 68, "24 hours"), (72, 68, 164, "3 days"), (168, 164, 336, "7 days"))
 MAX_READY = 8
 MAX_TRENDS = 3
 MIN_TREND_SCORE = 50.0
@@ -569,7 +569,7 @@ def plan_warnings(
             if separate:
                 warn(
                     "similar_other_account",
-                    f"This is {what} {display_name(other)} ({round(score * 100)}%), which is "
+                    f"This is {what} {display_name(other)} ({percent(score)}%), which is "
                     f"{state} on {where(event, names)} within {CLOSE.days} days. Near-identical "
                     "videos on two accounts look like an account network: make this one different "
                     "or leave more time.",
@@ -577,7 +577,7 @@ def plan_warnings(
             else:
                 warn(
                     "too_similar",
-                    f"This is {what} {display_name(other)} ({round(score * 100)}%), which is "
+                    f"This is {what} {display_name(other)} ({percent(score)}%), which is "
                     f"{state} within {CLOSE.days} days. Leave more time between them or change "
                     "this one.",
                 )

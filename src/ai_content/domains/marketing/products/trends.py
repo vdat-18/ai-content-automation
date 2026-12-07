@@ -217,15 +217,18 @@ def parts(product: dict[str, Any], settings: dict[str, Any]) -> list[dict[str, A
 def score(product: dict[str, Any], settings: dict[str, Any]) -> dict[str, Any]:
     weights = settings["weights"]
     total = sum(weights[f] for f in FACTORS) or 1
+    scored = parts(product, settings)
     why = [
         {
             **part,
             "points": round(100 * weights[part["factor"]] * (part["value"] or 0) / total, 1),
             "max_points": round(100 * weights[part["factor"]] / total, 1),
         }
-        for part in parts(product, settings)
+        for part in scored
     ]
-    return {**product, "score": round(sum(p["points"] for p in why), 1), "why": why}
+    # from the unrounded parts: five points rounded up one by one could add 0.2 to the score
+    exact = sum(100 * weights[p["factor"]] * (p["value"] or 0) / total for p in scored)
+    return {**product, "score": round(exact, 1), "why": why}
 
 
 def rank(products: list[dict[str, Any]], settings: dict[str, Any]) -> list[dict[str, Any]]:

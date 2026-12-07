@@ -88,6 +88,12 @@ async def check_account(
         raise ValueError(f"This account is on {account['platform']}, not {platform}")
 
 
+def at_least(value: float, bound: float) -> bool:
+    """`value >= bound` for ratios that are written with two decimals: a margin of exactly 1.3
+    times must pass even when the float product lands a hair above it (1.3 * 0.9 > 1.17)."""
+    return value >= bound - 1e-9
+
+
 def _age(post: dict[str, Any], at: datetime) -> timedelta:
     return at - post["posted_at"]
 
@@ -226,7 +232,7 @@ def analyse(
     project, see post_costs.py) each post also gets its cost and return."""
     names = {a["account_id"]: a for a in accounts or []}
     by_post: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for snapshot in snapshots:
+    for snapshot in sorted(snapshots, key=lambda s: s["captured_at"]):
         by_post[snapshot["post_id"]].append(snapshot)
     views_by_group: dict[str, list[int]] = defaultdict(list)
     references = {}
@@ -248,11 +254,12 @@ def analyse(
         own = by_post[post["post_id"]]
         reference = references[post["post_id"]]
         median = base.get(group_key(post), {}).get("median_views")
-        ratio = round(reference / median, 2) if reference is not None and median else None
+        raw_ratio = reference / median if reference is not None and median else None
+        ratio = None if raw_ratio is None else round(raw_ratio, 2)
         rates = daily_views(post, own)
         reason = None
         if _age(post, now) >= REVIEW_AGE:
-            if ratio is not None and ratio < LOW_RATIO:
+            if raw_ratio is not None and raw_ratio < LOW_RATIO:
                 reason = "low"
             elif steadily_falling(rates):
                 reason = "falling"
