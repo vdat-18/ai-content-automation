@@ -20,7 +20,7 @@ from .globals import DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIM
 class TypeBuilder(type_builder.TypeBuilder):
     def __init__(self):
         super().__init__(classes=set(
-          ["AdStructure","AlignedShot","ClipCheck","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","HookOption","HookOptions","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ReviewInsights","ReviewTheme","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
+          ["AdStructure","AlignedShot","ClipCheck","CommentAnswer","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","HookOption","HookOptions","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ReviewInsights","ReviewTheme","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
         ), enums=set(
           []
         ), runtime=DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIME)
@@ -31,7 +31,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
     # #########################################################################
-    # Generated classes 20
+    # Generated classes 21
     # #########################################################################
 
     @property
@@ -45,6 +45,10 @@ class TypeBuilder(type_builder.TypeBuilder):
     @property
     def ClipCheck(self) -> "ClipCheckViewer":
         return ClipCheckViewer(self)
+
+    @property
+    def CommentAnswer(self) -> "CommentAnswerViewer":
+        return CommentAnswerViewer(self)
 
     @property
     def ContentBrief(self) -> "ContentBriefViewer":
@@ -122,7 +126,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
 # #########################################################################
-# Generated classes 20
+# Generated classes 21
 # #########################################################################
 
 class AdStructureAst:
@@ -250,6 +254,53 @@ class ClipCheckProperties:
     @property
     def category(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("category"))
+    
+    
+
+
+class CommentAnswerAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("CommentAnswer")
+        self._properties: typing.Set[str] = set([  "answerable",  "answer",  "missing",  ])
+        self._props = CommentAnswerProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "CommentAnswerProperties":
+        return self._props
+
+
+class CommentAnswerViewer(CommentAnswerAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class CommentAnswerProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def answerable(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("answerable"))
+    
+    @property
+    def answer(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("answer"))
+    
+    @property
+    def missing(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("missing"))
     
     
 

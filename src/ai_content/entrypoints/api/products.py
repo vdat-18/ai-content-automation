@@ -34,6 +34,7 @@ from ai_content.domains.marketing.products.references import (
     ProfileGenerationError,
     ReferenceProfile,
 )
+from ai_content.domains.marketing.products.replies import MAX_COMMENT_CHARS
 from ai_content.domains.marketing.products.reviews import MAX_REVIEW_CHARS
 from ai_content.domains.marketing.products.service import (
     VOICEOVER_TYPES,
@@ -996,6 +997,76 @@ async def hook_video(
         media_type="video/mp4",
         headers={"Cache-Control": "no-cache"},
         filename=f"{product_id}_{hook_id}.mp4" if download else None,
+    )
+
+
+class ReplyRequest(BaseModel):
+    # the question pasted from a comment; @names and phone numbers are taken out before use
+    comment: str = Field(min_length=1, max_length=2_000)
+
+
+class ReplyVideoRequest(BaseModel):
+    answer: str = Field(max_length=4 * MAX_COMMENT_CHARS)
+
+
+@router.post("/{product_id}/replies")
+async def write_reply(
+    product_id: str,
+    payload: ReplyRequest,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Draft the answer to a viewer's comment from the product data and the approved script."""
+    try:
+        reply = await service.write_reply(product_id, _media_root(), payload.comment)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except KeyframeUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if reply is None:
+        raise HTTPException(status_code=404, detail="Product not captured")
+    return reply
+
+
+@router.get("/{product_id}/replies")
+async def list_replies(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> list[dict[str, Any]]:
+    return await service.replies(product_id, _media_root())
+
+
+@router.post("/{product_id}/replies/{reply_id}/video")
+async def build_reply_video(
+    product_id: str,
+    payload: ReplyVideoRequest,
+    reply_id: str = PathParam(pattern=r"^reply_\d+$"),
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, str]:
+    """Read the (edited) answer over clips already made; no clip is filmed."""
+    try:
+        path = await service.build_reply_video(product_id, _media_root(), reply_id, payload.answer)
+    except (KeyframeUnavailable, StitchUnavailable) as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if path is None:
+        raise HTTPException(status_code=404, detail="No such reply")
+    return {"video": f"/api/v1/products/{product_id}/replies/{reply_id}/video"}
+
+
+@router.get("/{product_id}/replies/{reply_id}/video")
+async def reply_video(
+    product_id: str,
+    reply_id: str = PathParam(pattern=r"^reply_\d+$"),
+    download: bool = False,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> FileResponse:
+    path = await service.media(_media_root()).fetch(f"videos/{product_id}/{reply_id}/video.mp4")
+    if path is None:
+        raise HTTPException(status_code=404, detail="This reply has no video yet")
+    return FileResponse(
+        path,
+        media_type="video/mp4",
+        headers={"Cache-Control": "no-cache"},
+        filename=f"{product_id}_{reply_id}.mp4" if download else None,
     )
 
 

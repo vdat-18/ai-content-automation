@@ -35,6 +35,12 @@ class LlmResponseParser:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="AnalyzeAdStructure", llm_response=llm_response, mode="request")
         return typing.cast(types.AdStructure, __result__)
 
+    def AnswerComment(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> types.CommentAnswer:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="AnswerComment", llm_response=llm_response, mode="request")
+        return typing.cast(types.CommentAnswer, __result__)
+
     def CheckClip(
         self, llm_response: str, baml_options: BamlCallOptions = {},
     ) -> types.ClipCheck:
@@ -126,6 +132,12 @@ class LlmStreamParser:
     ) -> stream_types.AdStructure:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="AnalyzeAdStructure", llm_response=llm_response, mode="stream")
         return typing.cast(stream_types.AdStructure, __result__)
+
+    def AnswerComment(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> stream_types.CommentAnswer:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="AnswerComment", llm_response=llm_response, mode="stream")
+        return typing.cast(stream_types.CommentAnswer, __result__)
 
     def CheckClip(
         self, llm_response: str, baml_options: BamlCallOptions = {},

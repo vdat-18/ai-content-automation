@@ -23,7 +23,7 @@ class StreamState(BaseModel, typing.Generic[StreamStateValueT]):
     value: StreamStateValueT
     state: typing_extensions.Literal["Pending", "Incomplete", "Complete"]
 # #########################################################################
-# Generated classes (20)
+# Generated classes (21)
 # #########################################################################
 
 class AdStructure(BaseModel):
@@ -37,6 +37,11 @@ class ClipCheck(BaseModel):
     passed: typing.Optional[bool] = None
     problem: typing.Optional[str] = None
     category: typing.Optional[typing.Union[typing_extensions.Literal['face'], typing_extensions.Literal['product'], typing_extensions.Literal['skin'], typing_extensions.Literal['body'], typing_extensions.Literal['scene'], typing_extensions.Literal['other']]] = None
+
+class CommentAnswer(BaseModel):
+    answerable: typing.Optional[bool] = Field(default=None, description='true only when the product facts or the script answer the question')
+    answer: typing.Optional[str] = Field(default=None, description='the spoken answer in Vietnamese; empty when answerable is false')
+    missing: typing.Optional[str] = Field(default=None, description='when answerable is false: what the facts do not say, in Vietnamese')
 
 class ContentBrief(BaseModel):
     title: typing.Optional[str] = Field(default=None, description='A short Vietnamese name for the brief')
@@ -140,7 +145,7 @@ class StoryboardShot(BaseModel):
 
 
 # #########################################################################
-# Model rebuilds (20)
+# Model rebuilds (21)
 # #########################################################################
 # Resolve string forward references now that every model above is defined so
 # class declaration order never breaks Pydantic construction (issue #793).
@@ -149,6 +154,7 @@ class StoryboardShot(BaseModel):
 AdStructure.model_rebuild()
 AlignedShot.model_rebuild()
 ClipCheck.model_rebuild()
+CommentAnswer.model_rebuild()
 ContentBrief.model_rebuild()
 CuratedRule.model_rebuild()
 DubLine.model_rebuild()

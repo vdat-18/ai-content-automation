@@ -25,6 +25,9 @@ type_map = {
     "types.ClipCheck": types.ClipCheck,
     "stream_types.ClipCheck": stream_types.ClipCheck,
 
+    "types.CommentAnswer": types.CommentAnswer,
+    "stream_types.CommentAnswer": stream_types.CommentAnswer,
+
     "types.ContentBrief": types.ContentBrief,
     "stream_types.ContentBrief": stream_types.ContentBrief,
 

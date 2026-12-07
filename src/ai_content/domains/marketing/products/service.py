@@ -94,6 +94,14 @@ from .projects import next_stage, product_of
 from .reference_ad import AdAnalyzer, ReferenceAdUnavailable
 from .reference_picker import ReferencePickerError, ShotReferencePicker
 from .references import GENERAL_TYPE, ProfileGenerationError, ReferenceProfile
+from .replies import (
+    REPLY_SHOTS,
+    ReplyWriter,
+    answer_lines,
+    answer_problems,
+    clean_question,
+    script_of,
+)
 from .repositories import ProductRepository
 from .reviews import MAX_REVIEW_CHARS, ReviewMiner, checked_themes, split_reviews
 from .shortening import VoiceShortener, words_that_fit
@@ -254,6 +262,11 @@ def _photo_file(product_id: str, name: str) -> str:
     return f"photos/{product_id}/{name}"
 
 
+def _replies_file(product_id: str) -> str:
+    """The answers to viewers' comments, kept beside the main video."""
+    return f"videos/{product_id}/replies.json"
+
+
 def video_folder(product_id: str, variant: str = "") -> str:
     """Where a product's video files live; a hook variant keeps its own files in a sub-folder."""
     return f"videos/{product_id}" + (f"/{variant}" if variant else "")
@@ -353,9 +366,11 @@ class ProductCatalogService:
         hook_writer: HookWriter | None = None,
         review_miner: ReviewMiner | None = None,
         prices: dict[str, int] | None = None,
+        reply_writer: ReplyWriter | None = None,
     ) -> None:
         self._prices = prices or {}
         self._hook_writer = hook_writer
+        self._reply_writer = reply_writer
         self._review_miner = review_miner
         self._flagged_words = flagged_words
         self._usage = usage
@@ -1729,10 +1744,12 @@ class ProductCatalogService:
         *,
         variant: str = "",
         hook: str = "",
+        lines: dict[int, str] | None = None,
     ) -> dict[str, Any] | None:
         """Read each approved shot's voice-over so its words start with the shot.
 
-        A hook variant reads `hook` in place of the opening line and keeps its files apart.
+        A hook variant reads `hook` in place of the opening line and keeps its files apart. A reply
+        reads only the shots in `lines`, each saying its line there.
         """
         record = await self._repository.get_brief(product_id)
         if record is None:
@@ -1745,6 +1762,8 @@ class ProductCatalogService:
         approved = [
             i for i in range(len(shots)) if keyframes.get(i, {}).get("status") == "approved"
         ]
+        if lines is not None:
+            approved = [i for i in approved if i in lines]
         if not approved:
             raise KeyframeUnavailable("Approve at least one keyframe first")
         talking = any(shots[i].get("delivery") == "talking" for i in approved)
@@ -1766,9 +1785,8 @@ class ProductCatalogService:
                         f"Make the clip for shot {index + 1} first: its voice follows the "
                         "speech Grok made with the clip"
                     )
-            segments.append(
-                Reading(str(shot.get("voiceover") or ""), shot_seconds(CLIP_SECONDS), guide)
-            )
+            text = (lines or {}).get(index, str(shot.get("voiceover") or ""))
+            segments.append(Reading(text, shot_seconds(CLIP_SECONDS), guide))
         if hook:
             if segments[0].guide is not None:
                 raise KeyframeUnavailable(_TALKING_OPENING)
@@ -1801,7 +1819,8 @@ class ProductCatalogService:
 
         try:
             lengths = await read_all()
-            shortened = await self._shorten_long_lines(segments, lengths, planned)
+            # a reply's answer passed its checks as written; a shorter one would not have
+            shortened = {} if lines else await self._shorten_long_lines(segments, lengths, planned)
             if hook:  # the hook is the one thing a variant changes; it is already short
                 shortened.pop(0, None)
             if shortened:
@@ -1925,10 +1944,12 @@ class ProductCatalogService:
         *,
         variant: str = "",
         hook: str = "",
+        lines: dict[int, str] | None = None,
     ) -> str | None:
         """Stitch the ready clips of approved shots, in story order, into one mp4.
 
-        A hook variant says and shows `hook` in place of the opening line, in its own folder.
+        A hook variant says and shows `hook` in place of the opening line, in its own folder. A
+        reply shows only the shots in `lines`, each saying and showing its line there.
 
         Captions are only burned into the picture when asked for, since the text can cover the
         product. They show the voice-over words as they are spoken; a shot whose voice-over was
@@ -1956,6 +1977,10 @@ class ProductCatalogService:
                 continue
             if hook and not parts:  # a hook variant only changes the opening line
                 shot = {**shot, "voiceover": hook, "on_screen_text": hook}
+            if lines is not None:
+                if index not in lines:
+                    continue
+                shot = {**shot, "voiceover": lines[index], "on_screen_text": lines[index]}
             clip = clips.get(index)
             if clip is None or clip["status"] != "ready":
                 raise StitchUnavailable(f"The clip for shot {index + 1} is not ready yet")
@@ -2037,7 +2062,7 @@ class ProductCatalogService:
             "video",
             "ok",
             f"Stitched {len(parts)} clip(s), voice-over {'yes' if voice else 'no'}, "
-            f"captions {'yes' if captions else 'no'}" + (f", hook {variant}" if variant else ""),
+            f"captions {'yes' if captions else 'no'}" + (f", {variant}" if variant else ""),
         )
         return relative
 
@@ -2159,6 +2184,129 @@ class ProductCatalogService:
             bool(main.get("music", True)),
             variant=hook_id,
             hook=hook["text"],
+        )
+
+    async def _reply_shots(self, product_id: str, media_root: Path) -> list[int]:
+        """The approved shots, in story order, whose clip is ready and shows no one speaking: a
+        reply reads its answer over the first REPLY_SHOTS of them."""
+        record = await self._repository.get_brief(product_id)
+        if record is None:
+            return []
+        shots = record["brief"].get("shots") or []
+        keyframes = {k["shot_index"]: k for k in await self._repository.list_keyframes(product_id)}
+        clips = {c["shot_index"]: c for c in await self.clips(product_id, media_root)}
+        return [
+            i
+            for i, shot in enumerate(shots)
+            if keyframes.get(i, {}).get("status") == "approved"
+            and clips.get(i, {}).get("status") == "ready"
+            and shot.get("delivery") != "talking"
+        ][:REPLY_SHOTS]
+
+    async def _reply_grounds(self, product_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
+        """The product facts and the approved script an answer may use; None when the product was
+        never captured."""
+        detail = await self._repository.get_detail(product_id)
+        if detail is None:
+            return None
+        record = await self._repository.get_brief(product_id)
+        return detail, (record or {}).get("brief") or {}
+
+    async def write_reply(
+        self, product_id: str, media_root: Path, comment: str
+    ) -> dict[str, Any] | None:
+        """Draft the answer to a viewer's comment from the product facts and the script, and keep
+        it with the question (never the commenter's name); None when the product was never
+        captured."""
+        grounds = await self._reply_grounds(product_id)
+        if grounds is None:
+            return None
+        if self._reply_writer is None:
+            raise KeyframeUnavailable("The AI model is not configured (AIC_SCREENING_API_KEY)")
+        question = clean_question(comment)
+        if not question:
+            raise ValueError("Paste the question from the comment")
+        detail, brief = grounds
+        rules = await approved_rules(self._knowledge, KnowledgeStage.PREPARATION, "brief")
+        written = await self._reply_writer.write(detail, brief, question, rules.text)
+        await self._count_call(product_id, "replies", "llm", self._reply_writer)
+        if written is None:
+            raise KeyframeUnavailable("The AI model did not answer; try again in a little while")
+        answerable = bool(written["answerable"] and written["answer"])
+        saved = await self._read_json(media_root, _replies_file(product_id)) or {}
+        stored = saved.get("replies") or []
+        number = max((int(r["id"].removeprefix("reply_")) for r in stored), default=0) + 1
+        reply = {
+            "id": f"reply_{number}",
+            "question": question,
+            "answerable": answerable,
+            "answer": written["answer"] if answerable else "",
+            "missing": "" if answerable else written["missing"],
+            "written_at": datetime.now(UTC).isoformat(),
+        }
+        await self._write_json(media_root, _replies_file(product_id), {"replies": [*stored, reply]})
+        await self._log(
+            product_id, "replies", "ok", f"Answered a comment ({'yes' if answerable else 'no'})"
+        )
+        return next(r for r in await self.replies(product_id, media_root) if r["id"] == reply["id"])
+
+    async def replies(self, product_id: str, media_root: Path) -> list[dict[str, Any]]:
+        """The saved comment replies, each with why its answer cannot be read yet (if so) and
+        whether its video has been made."""
+        saved = await self._read_json(media_root, _replies_file(product_id))
+        grounds = await self._reply_grounds(product_id)
+        if not saved or grounds is None:
+            return []
+        facts, script = product_facts(grounds[0]), script_of(grounds[1])
+        store = self.media(media_root)
+        return [
+            {
+                **reply,
+                "problems": answer_problems(reply["answer"], facts, script, self._flagged_words),
+                "built": await store.exists(f"{video_folder(product_id, reply['id'])}/video.mp4"),
+            }
+            for reply in saved.get("replies") or []
+        ]
+
+    async def build_reply_video(
+        self, product_id: str, media_root: Path, reply_id: str, answer: str
+    ) -> str | None:
+        """Keep the (edited) answer of a saved reply and make its video: the answer is read over a
+        few of the clips already made, so no clip is filmed. The video has captions at the bottom
+        and no stickers, so the top stays free for TikTok's comment sticker."""
+        saved = await self._read_json(media_root, _replies_file(product_id)) or {}
+        stored = saved.get("replies") or []
+        reply = next((r for r in stored if r["id"] == reply_id), None)
+        grounds = await self._reply_grounds(product_id)
+        if reply is None or grounds is None:
+            return None
+        answer = " ".join(answer.split())
+        if not answer:
+            raise KeyframeUnavailable(
+                "Write the answer first, or answer this comment in your own video"
+            )
+        facts, script = product_facts(grounds[0]), script_of(grounds[1])
+        if problems := answer_problems(answer, facts, script, self._flagged_words):
+            raise KeyframeUnavailable(f"Change the answer first: {'; '.join(problems)}")
+        shots = await self._reply_shots(product_id, media_root)
+        if not shots:
+            raise KeyframeUnavailable(
+                "Make the clips first: a reply reads its answer over clips that are ready and "
+                "show no one speaking"
+            )
+        reply["answer"] = answer
+        await self._write_json(media_root, _replies_file(product_id), {"replies": stored})
+        main = await self._read_json(media_root, f"{video_folder(product_id)}/video.json") or {}
+        lines = dict(zip(shots, answer_lines(answer, len(shots)), strict=False))
+        await self.create_voiceover(product_id, media_root, variant=reply_id, lines=lines)
+        return await self.build_video(
+            product_id,
+            media_root,
+            captions=True,
+            stickers=False,
+            music=bool(main.get("music", True)),
+            variant=reply_id,
+            lines=lines,
         )
 
     async def _write_json(self, media_root: Path, relative: str, data: dict[str, Any]) -> None:
