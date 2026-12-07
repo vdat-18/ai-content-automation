@@ -41,7 +41,7 @@ def all_succeeded(checks: typing.Dict[CheckName, Check]) -> bool:
 # #########################################################################
 
 # #########################################################################
-# Generated classes (20)
+# Generated classes (21)
 # #########################################################################
 
 class AdStructure(BaseModel):
@@ -55,6 +55,11 @@ class ClipCheck(BaseModel):
     passed: bool
     problem: str
     category: typing.Union[typing_extensions.Literal['face'], typing_extensions.Literal['product'], typing_extensions.Literal['skin'], typing_extensions.Literal['body'], typing_extensions.Literal['scene'], typing_extensions.Literal['other']]
+
+class CommentAnswer(BaseModel):
+    answerable: bool = Field(description='true only when the product facts or the script answer the question')
+    answer: str = Field(description='the spoken answer in Vietnamese; empty when answerable is false')
+    missing: str = Field(description='when answerable is false: what the facts do not say, in Vietnamese')
 
 class ContentBrief(BaseModel):
     title: str = Field(description='A short Vietnamese name for the brief')
@@ -158,7 +163,7 @@ class StoryboardShot(BaseModel):
 
 
 # #########################################################################
-# Model rebuilds (20)
+# Model rebuilds (21)
 # #########################################################################
 # Resolve string forward references now that every model above is defined so
 # class declaration order never breaks Pydantic construction (issue #793).
@@ -167,6 +172,7 @@ class StoryboardShot(BaseModel):
 AdStructure.model_rebuild()
 AlignedShot.model_rebuild()
 ClipCheck.model_rebuild()
+CommentAnswer.model_rebuild()
 ContentBrief.model_rebuild()
 CuratedRule.model_rebuild()
 DubLine.model_rebuild()

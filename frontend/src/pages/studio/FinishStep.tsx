@@ -5,6 +5,7 @@ import { ErrorNote, PostingChecklist } from "../../components/ui";
 import { API } from "../../hooks/useStudio";
 import { getJson, postJson } from "../../services/http";
 import type { BriefRecord, PostPackage } from "../../types/studio";
+import { CommentReplies } from "./CommentReplies";
 import { HookVariants } from "./HookVariants";
 
 type Usage = { by_operation: { key: string; request_count: number }[] };
@@ -88,6 +89,8 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
           </div>
 
           <HookVariants productId={productId} />
+
+          <CommentReplies productId={productId} />
 
           <div className="card pad stack">
             <h2>Caption and hashtags</h2>

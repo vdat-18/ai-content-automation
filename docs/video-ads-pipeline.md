@@ -128,6 +128,31 @@ so a posted video can be traced back to its hook. It carries the AI mark and the
 main video. An opening where the person speaks gets no hooks: its words come from the filmed clip.
 Writing new hooks replaces the earlier ones and their videos.
 
+### Reply to a comment with a video
+
+The Finish step can answer a question viewers ask under a video ("da dầu dùng được không?") with
+a short video read over the clips already made, posted with TikTok's "Trả lời bằng video" (reply
+with video). The tool never posts or sends a message itself.
+
+- `POST /products/{id}/replies` with `{"comment": "..."}` takes the @names and phone numbers out of
+  the pasted comment, keeps only the question (never the commenter's name) and asks the AI for an
+  answer of 2 or 3 sentences, at most 45 words, only from the product data and the approved
+  script. When they do not answer the question, the AI says what is missing instead of guessing,
+  and the card suggests filming the answer yourself (or typing it).
+- An answer is checked like a hook: no word from `config/flagged_words.json`, no number that
+  neither the product data nor the script gives, no @name. `GET /products/{id}/replies` lists the
+  replies with what to change, if anything.
+- `POST /products/{id}/replies/{reply_id}/video` with `{"answer": "..."}` keeps the (edited) answer,
+  checks it again and reads it over up to 3 approved scenes whose clips are ready and show no one
+  speaking, one sentence per scene, in story order. It costs one voice reading per sentence and no
+  clip; the 409 says to make the clips first when none is ready. The video has captions at the
+  bottom and no price stickers, so the top of the picture stays free for TikTok's comment sticker
+  (only the small "Quảng cáo" label sits in the top right corner). It carries the AI mark and the
+  ad label like the main video, and turning on TikTok's AI-generated label is still needed when
+  posting, since the voice is made with AI.
+- Files are in `videos/<id>/reply_N/`, the replies in `videos/<id>/replies.json`; the video
+  downloads from `GET /products/{id}/replies/{reply_id}/video?download=true` as `<id>_reply_N.mp4`.
+
 ### Photo post
 
 Once 2 scene images are approved, the studio can turn them into a TikTok photo post

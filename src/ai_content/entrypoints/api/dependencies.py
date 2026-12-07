@@ -36,6 +36,7 @@ from ai_content.domains.marketing.products.media_store import S3RemoteMedia
 from ai_content.domains.marketing.products.posting import PostingPackageWriter
 from ai_content.domains.marketing.products.reference_ad import AdAnalyzer
 from ai_content.domains.marketing.products.reference_picker import ShotReferencePicker
+from ai_content.domains.marketing.products.replies import ReplyWriter
 from ai_content.domains.marketing.products.reviews import ReviewMiner
 from ai_content.domains.marketing.products.service import ProductCatalogService
 from ai_content.domains.marketing.products.shortening import VoiceShortener
@@ -343,6 +344,16 @@ def _hook_writer(settings: ApiRuntimeSettings) -> HookWriter | None:
     )
 
 
+def _reply_writer(settings: ApiRuntimeSettings) -> ReplyWriter | None:
+    if not settings.screening_api_key:
+        return None
+    return ReplyWriter.from_settings(
+        base_url=settings.screening_base_url,
+        api_key=settings.screening_api_key,
+        model=settings.writer_model,
+    )
+
+
 def _review_miner(settings: ApiRuntimeSettings) -> ReviewMiner | None:
     if not settings.screening_api_key:
         return None
@@ -517,6 +528,7 @@ async def product_catalog_scope(postgres: Any) -> AsyncIterator[ProductCatalogSe
         flagged_words=load_flagged_words(settings.config_dir / "flagged_words.json"),
         hook_writer=_hook_writer(settings),
         review_miner=_review_miner(settings),
+        reply_writer=_reply_writer(settings),
     )
 
 
