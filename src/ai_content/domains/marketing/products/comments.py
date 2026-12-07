@@ -16,11 +16,14 @@ from typing import Any
 from uuid import uuid4
 
 from .capture_repository import PostgresCaptureRepository
+from .projects import product_of
 from .result_metrics import same_url, tiktok_video_id
 from .trends import count
 
 TOP = 10
+IDEAS = 5
 MAX_TEXT = 1000
+OWN_KINDS = frozenset({"video", "hook", "reply", "silent"})
 
 
 def _any(*alternatives: str) -> re.Pattern[str]:
@@ -178,6 +181,50 @@ def analyse(comments: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+# Words that make two askings of the same question differ in the text only
+FILLER = frozenset({"shop", "oi", "a", "vay", "nha", "nhe", "voi", "di"})
+SEED = "Reply to this viewer question as the hook: {question}"
+
+
+def _plain(text: str) -> str:
+    """Lowercase, no accents (đ becomes d), spaces collapsed; accents are matched in NFD."""
+    decomposed = unicodedata.normalize("NFD", _fold(text)).replace("đ", "d")
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def _same_question_key(text: str) -> str:
+    """The words of a question without accents, punctuation, case and filler, in a fixed order."""
+    words = set(re.findall(r"\w+", _plain(text)))
+    return " ".join(sorted(words - FILLER))
+
+
+def comment_ideas(comments: list[dict[str, Any]], limit: int = IDEAS) -> list[dict[str, Any]]:
+    """Unanswered questions grouped by what they ask, the ones with most likes and askers first.
+
+    A group is the comments whose words match once accents, case, punctuation, word order and
+    filler such as "shop" are ignored. Its text is the most liked comment of the group.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for comment in comments:
+        if not comment["author_replied"] and is_question(comment["text"]):
+            groups.setdefault(_same_question_key(comment["text"]), []).append(comment)
+    cards = []
+    for members in groups.values():
+        best = max(members, key=lambda comment: comment["likes"] or 0)
+        question = unicodedata.normalize("NFC", " ".join(best["text"].split()))
+        likes = sum(comment["likes"] or 0 for comment in members)
+        cards.append(
+            {
+                "question": question,
+                "likes": likes,
+                "count": len(members),
+                "seed": SEED.format(question=question),
+            }
+        )
+    cards.sort(key=lambda card: (-(card["likes"] + card["count"]), card["question"]))
+    return cards[:limit]
+
+
 class CommentNotFound(LookupError):
     pass
 
@@ -225,6 +272,16 @@ class CommentService:
             raise CommentNotFound("No such post")
         key = post["platform_post_id"] or same_url(post["post_url"])
         return analyse(await self._repository.post_comments(post_id, key))
+
+    async def ideas_for_product(self, product_id: str) -> list[dict[str, Any]]:
+        """Question cards from the comments under every own video made from the product."""
+        kept: dict[str, dict[str, Any]] = {}
+        for post in await self._repository.posts():
+            if post["source_kind"] in OWN_KINDS and product_of(post["source_id"]) == product_id:
+                key = post["platform_post_id"] or same_url(post["post_url"])
+                for comment in await self._repository.post_comments(post["post_id"], key):
+                    kept[comment["comment_id"]] = comment
+        return comment_ideas(list(kept.values()))
 
     async def _find_post(self, page_url: str) -> str | None:
         video_id = tiktok_video_id(page_url)

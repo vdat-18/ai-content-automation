@@ -8,6 +8,7 @@ import { API, usePeople, useStartPipeline } from "../../hooks/useStudio";
 import { HOOK_TYPES, runStopped, VIDEO_FORMATS } from "../../lib/studio";
 import { deleteJson, postJson, putFile } from "../../services/http";
 import type { BriefRecord, HookType, Persona, PipelineRun, Product, VideoFormat } from "../../types/studio";
+import { CommentIdeas } from "./CommentIdeas";
 import { ReviewAngles } from "./ReviewAngles";
 import { SeriesCard } from "./SeriesCard";
 
@@ -105,6 +106,8 @@ export function IdeaStep({ productId, product, productType, record, run }: { pro
               <textarea rows={3} value={idea} onChange={(event) => setIdea(event.target.value)} placeholder="For example: a small rented room, window light, a friendly feeling" />
             </label>
           </section>
+
+          <CommentIdeas productId={product.product_id} onUse={(seed) => { setIdea(seed); setHook("question"); }} />
 
           <ReviewAngles productId={productId} captured={product.reviews ?? []} onUse={(angle) => setIdea(idea.trim() ? `${idea.trim()}
 ${angle}` : angle)} />

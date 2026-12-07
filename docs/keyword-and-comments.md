@@ -108,3 +108,19 @@ lượng tìm.
   đặc biệt là trang bình luận của Studio. Bước đọc DOM thật không được kiểm thử tự động.
 - Chỉ đọc các bình luận đã hiện trên trang (TikTok tải thêm khi cuộn) và chỉ phản hồi đã hiện; "đã trả lời"
   có thể sai nếu phản hồi chưa được mở ra.
+
+## C. Câu hỏi của người xem thành ý tưởng video
+
+Video trả lời bình luận là cách kéo view tự nhiên đã được kiểm chứng. Trong bước **Idea** của Studio, thẻ
+**"Viewer questions to answer"** liệt kê tối đa 5 câu hỏi **chưa được trả lời** dưới mọi video của sản phẩm
+đó (video, hook, reply, silent; không tính dub và LIVE).
+
+- Các bình luận hỏi cùng một việc được gộp thành một thẻ: so sánh sau khi bỏ dấu, hoa thường, dấu câu, thứ tự
+  từ và từ đệm ("shop", "vậy", "nha"...); NFC/NFD không ảnh hưởng. Chữ hiển thị là bình luận nhiều lượt thích nhất
+  trong nhóm. Mỗi thẻ có `likes` (tổng lượt thích của nhóm) và `count` (số bình luận hỏi giống nhau); xếp theo
+  `likes + count`, giảm dần.
+- Nút **Make a video** điền sẵn ô "Anything else?" bằng `Reply to this viewer question as the hook: <câu hỏi>`
+  và chọn loại hook "Question". Bạn vẫn bấm tạo video như bình thường; không có lệnh gọi mô hình nào thêm.
+- API: `GET /api/v1/products/{product_id}/comment-ideas` trả `[{question, likes, count, seed}]`. Không có bảng
+  hay migration mới.
+- Vẫn là heuristic từ khóa như mục B: chỉ nhóm các câu gần như giống hệt, không hiểu nghĩa.

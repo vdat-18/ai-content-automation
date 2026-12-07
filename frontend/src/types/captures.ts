@@ -40,3 +40,10 @@ export interface CommentAnalysis {
   top_doubts: CommentEntry[];
   captured_at: string | null;
 }
+
+export interface CommentIdea {
+  question: string;
+  likes: number;
+  count: number;
+  seed: string;
+}
