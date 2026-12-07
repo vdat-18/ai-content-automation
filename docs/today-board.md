@@ -155,3 +155,11 @@ Id thông báo là `today-<loại>-<ngày>`, nên tải lại trang không tạo
   `replies.json`, bản im lặng, `photos/<dự án>/post.json`), tối đa 8 việc, thứ chính của dự án trước.
 - Huy hiệu "Fix first" chỉ có trên mục "Ready to post", chưa có trên kế hoạch trong lịch.
 - Không có thông báo đẩy ra ngoài ứng dụng; nhắc chỉ hiện trên trang này, trong chuông thông báo và trong lịch điện thoại bạn đã tải về.
+
+## Giờ đăng tốt nhất của từng tài khoản
+
+Khi chọn tài khoản trong form lên lịch (tạo hoặc sửa), dưới form có một dòng nhỏ: "Your best window: 18-21h (n posts)" và nút **Use** đặt giờ của ô "Post at" về đầu khung giờ (giữ nguyên ngày, giờ tính theo Việt Nam). API: `GET /api/v1/results/best-hours?account_id=...` (hàm thuần `results.best_hours`, không cần migration).
+
+- Chỉ dùng bài của chính tài khoản đó đã có số đo (tỉ lệ lượt xem so với mức thường của tài khoản, như sổ kết quả). Chia ngày thành khung 3 giờ theo giờ Việt Nam (`samples.vietnam_hour`), lấy khung có **trung vị tỉ lệ** cao nhất; mỗi khung cần ít nhất 2 bài mới được xét.
+- Dưới **5 bài đã đo** thì không gợi ý, chỉ nói còn thiếu mấy bài.
+- Đây là lịch sử của riêng tài khoản này, với ít bài thì có thể chỉ là ngẫu nhiên; không phải quy tắc chung cho mọi tài khoản. Ô giờ của trình duyệt theo múi giờ máy bạn; nút Use đã quy đổi từ giờ Việt Nam.

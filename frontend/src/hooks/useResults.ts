@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { deleteJson, getJson, patchJson, postJson } from "../services/http";
 import type {
   Account,
+  BestHours,
   CostSummary,
   HookLists,
   ImportReport,
@@ -28,6 +29,13 @@ export const useCostSummary = () =>
 
 export const useHooks = () =>
   useQuery({ queryKey: ["results", "hooks"], queryFn: ({ signal }) => getJson<HookLists>(`${RESULTS_API}/hooks`, signal) });
+
+export const useBestHours = (accountId: string) =>
+  useQuery({
+    queryKey: ["results", "best-hours", accountId],
+    queryFn: ({ signal }) => getJson<BestHours>(`${RESULTS_API}/best-hours?account_id=${encodeURIComponent(accountId)}`, signal),
+    enabled: Boolean(accountId),
+  });
 
 export const useAccounts = () =>
   useQuery({ queryKey: ["accounts"], queryFn: ({ signal }) => getJson<{ items: Account[] }>(`${RESULTS_API}/accounts`, signal) });

@@ -171,6 +171,17 @@ async def learn(
     return await learn_from_results((await service.ledger())["posts"], knowledge)
 
 
+@router.get("/best-hours")
+async def best_hours(
+    account_id: str, service: ResultService = Depends(get_result_service)
+) -> dict[str, Any]:
+    """Vietnam-time posting window with the best median views ratio of one account's own history."""
+    try:
+        return await service.best_hours(account_id)
+    except ResultNotFound as error:
+        raise HTTPException(404, str(error)) from error
+
+
 @router.get("/accounts")
 async def accounts(service: ResultService = Depends(get_result_service)) -> dict[str, Any]:
     return {"items": await service.accounts()}
