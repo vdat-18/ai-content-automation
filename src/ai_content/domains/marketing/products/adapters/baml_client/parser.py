@@ -65,6 +65,12 @@ class LlmResponseParser:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="DraftContentBrief", llm_response=llm_response, mode="request")
         return typing.cast(types.ContentBrief, __result__)
 
+    def MineReviews(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> types.ReviewInsights:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="MineReviews", llm_response=llm_response, mode="request")
+        return typing.cast(types.ReviewInsights, __result__)
+
     def ReviewReferenceImage(
         self, llm_response: str, baml_options: BamlCallOptions = {},
     ) -> types.ReferenceImageReview:
@@ -150,6 +156,12 @@ class LlmStreamParser:
     ) -> stream_types.ContentBrief:
         __result__ = self.__options.merge_options(baml_options).parse_response(function_name="DraftContentBrief", llm_response=llm_response, mode="stream")
         return typing.cast(stream_types.ContentBrief, __result__)
+
+    def MineReviews(
+        self, llm_response: str, baml_options: BamlCallOptions = {},
+    ) -> stream_types.ReviewInsights:
+        __result__ = self.__options.merge_options(baml_options).parse_response(function_name="MineReviews", llm_response=llm_response, mode="stream")
+        return typing.cast(stream_types.ReviewInsights, __result__)
 
     def ReviewReferenceImage(
         self, llm_response: str, baml_options: BamlCallOptions = {},

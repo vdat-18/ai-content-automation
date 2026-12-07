@@ -23,7 +23,7 @@ class StreamState(BaseModel, typing.Generic[StreamStateValueT]):
     value: StreamStateValueT
     state: typing_extensions.Literal["Pending", "Incomplete", "Complete"]
 # #########################################################################
-# Generated classes (18)
+# Generated classes (20)
 # #########################################################################
 
 class AdStructure(BaseModel):
@@ -109,6 +109,16 @@ class ReferenceImageReview(BaseModel):
     fits_products: typing.Optional[typing.List[str]] = None
     motion_ideas: typing.Optional[typing.List[str]] = None
 
+class ReviewInsights(BaseModel):
+    themes: typing.List["ReviewTheme"]
+
+class ReviewTheme(BaseModel):
+    kind: typing.Optional[str] = Field(default=None, description='want, fear, complaint or praise')
+    label: typing.Optional[str] = Field(default=None, description='the theme in a few Vietnamese words')
+    quotes: typing.List[str] = Field(description='short phrases copied word for word from the reviews')
+    angle: typing.Optional[str] = Field(default=None, description='one Vietnamese sentence: the selling angle this theme gives')
+    hook: typing.Optional[str] = Field(default=None, description='an opening line in the buyers\' own words')
+
 class ShortenedLine(BaseModel):
     text: typing.Optional[str] = None
 
@@ -130,7 +140,7 @@ class StoryboardShot(BaseModel):
 
 
 # #########################################################################
-# Model rebuilds (18)
+# Model rebuilds (20)
 # #########################################################################
 # Resolve string forward references now that every model above is defined so
 # class declaration order never breaks Pydantic construction (issue #793).
@@ -151,6 +161,8 @@ LabeledReference.model_rebuild()
 PostingPackage.model_rebuild()
 ReferenceCandidate.model_rebuild()
 ReferenceImageReview.model_rebuild()
+ReviewInsights.model_rebuild()
+ReviewTheme.model_rebuild()
 ShortenedLine.model_rebuild()
 ShotReferenceChoice.model_rebuild()
 StoryboardShot.model_rebuild()

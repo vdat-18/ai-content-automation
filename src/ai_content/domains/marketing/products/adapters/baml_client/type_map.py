@@ -61,6 +61,12 @@ type_map = {
     "types.ReferenceImageReview": types.ReferenceImageReview,
     "stream_types.ReferenceImageReview": stream_types.ReferenceImageReview,
 
+    "types.ReviewInsights": types.ReviewInsights,
+    "stream_types.ReviewInsights": stream_types.ReviewInsights,
+
+    "types.ReviewTheme": types.ReviewTheme,
+    "stream_types.ReviewTheme": stream_types.ReviewTheme,
+
     "types.ShortenedLine": types.ShortenedLine,
     "stream_types.ShortenedLine": stream_types.ShortenedLine,
 

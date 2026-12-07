@@ -20,7 +20,7 @@ from .globals import DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIM
 class TypeBuilder(type_builder.TypeBuilder):
     def __init__(self):
         super().__init__(classes=set(
-          ["AdStructure","AlignedShot","ClipCheck","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","HookOption","HookOptions","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
+          ["AdStructure","AlignedShot","ClipCheck","ContentBrief","CuratedRule","DubLine","DubPost","DubTranslation","HookOption","HookOptions","KeyframeCheck","LabeledReference","PostingPackage","ReferenceCandidate","ReferenceImageReview","ReviewInsights","ReviewTheme","ShortenedLine","ShotReferenceChoice","StoryboardShot",]
         ), enums=set(
           []
         ), runtime=DO_NOT_USE_DIRECTLY_UNLESS_YOU_KNOW_WHAT_YOURE_DOING_RUNTIME)
@@ -31,7 +31,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
     # #########################################################################
-    # Generated classes 18
+    # Generated classes 20
     # #########################################################################
 
     @property
@@ -95,6 +95,14 @@ class TypeBuilder(type_builder.TypeBuilder):
         return ReferenceImageReviewViewer(self)
 
     @property
+    def ReviewInsights(self) -> "ReviewInsightsViewer":
+        return ReviewInsightsViewer(self)
+
+    @property
+    def ReviewTheme(self) -> "ReviewThemeViewer":
+        return ReviewThemeViewer(self)
+
+    @property
     def ShortenedLine(self) -> "ShortenedLineViewer":
         return ShortenedLineViewer(self)
 
@@ -114,7 +122,7 @@ class TypeBuilder(type_builder.TypeBuilder):
 
 
 # #########################################################################
-# Generated classes 18
+# Generated classes 20
 # #########################################################################
 
 class AdStructureAst:
@@ -850,6 +858,100 @@ class ReferenceImageReviewProperties:
     @property
     def motion_ideas(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("motion_ideas"))
+    
+    
+
+
+class ReviewInsightsAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("ReviewInsights")
+        self._properties: typing.Set[str] = set([  "themes",  ])
+        self._props = ReviewInsightsProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "ReviewInsightsProperties":
+        return self._props
+
+
+class ReviewInsightsViewer(ReviewInsightsAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class ReviewInsightsProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def themes(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("themes"))
+    
+    
+
+
+class ReviewThemeAst:
+    def __init__(self, tb: type_builder.TypeBuilder):
+        _tb = tb._tb # type: ignore (we know how to use this private attribute)
+        self._bldr = _tb.class_("ReviewTheme")
+        self._properties: typing.Set[str] = set([  "kind",  "label",  "quotes",  "angle",  "hook",  ])
+        self._props = ReviewThemeProperties(self._bldr, self._properties)
+
+    def type(self) -> baml_py.FieldType:
+        return self._bldr.field()
+
+    @property
+    def props(self) -> "ReviewThemeProperties":
+        return self._props
+
+
+class ReviewThemeViewer(ReviewThemeAst):
+    def __init__(self, tb: type_builder.TypeBuilder):
+        super().__init__(tb)
+
+    
+    def list_properties(self) -> typing.List[typing.Tuple[str, type_builder.ClassPropertyViewer]]:
+        return [(name, type_builder.ClassPropertyViewer(self._bldr.property(name))) for name in self._properties]
+    
+
+
+class ReviewThemeProperties:
+    def __init__(self, bldr: baml_py.ClassBuilder, properties: typing.Set[str]):
+        self.__bldr = bldr
+        self.__properties = properties # type: ignore (we know how to use this private attribute) # noqa: F821
+
+    
+    
+    @property
+    def kind(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("kind"))
+    
+    @property
+    def label(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("label"))
+    
+    @property
+    def quotes(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("quotes"))
+    
+    @property
+    def angle(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("angle"))
+    
+    @property
+    def hook(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("hook"))
     
     
 

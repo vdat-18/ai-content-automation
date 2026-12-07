@@ -92,6 +92,7 @@ from .reference_ad import AdAnalyzer, ReferenceAdUnavailable
 from .reference_picker import ReferencePickerError, ShotReferencePicker
 from .references import GENERAL_TYPE, ProfileGenerationError, ReferenceProfile
 from .repositories import ProductRepository
+from .reviews import MAX_REVIEW_CHARS, ReviewMiner, checked_themes, split_reviews
 from .shortening import VoiceShortener, words_that_fit
 from .shot_alignment import ShotAligner
 from .speech import (
@@ -240,6 +241,11 @@ VOICEOVER_TYPES = {
 }
 
 
+def _reviews_file(product_id: str) -> str:
+    """Where the themes found in a product's reviews are kept; they outlive its scripts."""
+    return f"reviews/{product_id}.json"
+
+
 def video_folder(product_id: str, variant: str = "") -> str:
     """Where a product's video files live; a hook variant keeps its own files in a sub-folder."""
     return f"videos/{product_id}" + (f"/{variant}" if variant else "")
@@ -337,8 +343,10 @@ class ProductCatalogService:
         usage: AIUsageTracker | None = None,
         flagged_words: tuple[str, ...] = (),
         hook_writer: HookWriter | None = None,
+        review_miner: ReviewMiner | None = None,
     ) -> None:
         self._hook_writer = hook_writer
+        self._review_miner = review_miner
         self._flagged_words = flagged_words
         self._usage = usage
         self._voice_shortener = voice_shortener
@@ -2023,6 +2031,36 @@ class ProductCatalogService:
         )
         return relative
 
+    async def mine_reviews(
+        self, product_id: str, media_root: Path, text: str
+    ) -> dict[str, Any] | None:
+        """Find what shoppers repeat in pasted reviews or comments and keep the themes (not the
+        text); None when the product was never captured."""
+        detail = await self._repository.get_detail(product_id)
+        if detail is None:
+            return None
+        if self._review_miner is None:
+            raise KeyframeUnavailable("The AI model is not configured (AIC_SCREENING_API_KEY)")
+        reviews = split_reviews(text[:MAX_REVIEW_CHARS])
+        if len(reviews) < 3:
+            raise ValueError("Paste at least 3 reviews or comments, one per line")
+        found = await self._review_miner.mine(detail, reviews)
+        await self._count_call(product_id, "reviews", "llm", self._review_miner)
+        if found is None:
+            raise KeyframeUnavailable("The AI model did not answer; try again in a little while")
+        themes = checked_themes(found, reviews, product_facts(detail), self._flagged_words)
+        result = {
+            "mined_at": datetime.now(UTC).isoformat(),
+            "reviews": len(reviews),
+            "themes": themes,
+        }
+        await self._write_json(media_root, _reviews_file(product_id), result)
+        return result
+
+    async def review_insights(self, product_id: str, media_root: Path) -> dict[str, Any] | None:
+        """The themes found the last time reviews were pasted, or None."""
+        return await self._read_json(media_root, _reviews_file(product_id))
+
     async def _opening(self, product_id: str) -> tuple[dict[str, Any], dict[str, Any]] | None:
         """The brief and its first approved shot, which a hook replaces the line of."""
         record = await self._repository.get_brief(product_id)
@@ -2259,6 +2297,7 @@ class ProductCatalogService:
         deleted = await self._repository.delete_product(product_id)
         if deleted:
             store = self.media(media_root)
+            await store.remove(_reviews_file(product_id))
             for project in projects:
                 for folder in _WORK_FOLDERS:
                     await store.remove_tree(f"{folder}/{project}")

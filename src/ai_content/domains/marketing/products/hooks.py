@@ -28,24 +28,28 @@ class _BamlHookClient(Protocol):
     ) -> baml_types.HookOptions: ...
 
 
+def hook_fits(text: str, facts: dict[str, Any], words: tuple[str, ...]) -> bool:
+    """Whether an opening line is short, says no flagged word and no number the facts do not
+    give."""
+    known = {value for _, _, value in numbers_in(json.dumps(facts, ensure_ascii=False))}
+    return (
+        bool(text)
+        and len(text.split()) <= HOOK_WORDS
+        and not flagged(text, words)
+        and all(value in known for _, _, value in numbers_in(text))
+    )
+
+
 def usable_hooks(
     hooks: list[dict[str, str]], facts: dict[str, Any], words: tuple[str, ...], opening: str
 ) -> list[dict[str, str]]:
-    """The first HOOK_COUNT hooks that are short, new, say no flagged word and no number the
-    facts do not give."""
-    known = {value for _, _, value in numbers_in(json.dumps(facts, ensure_ascii=False))}
+    """The first HOOK_COUNT hooks that fit (see hook_fits) and differ from the opening line."""
     seen = {" ".join(opening.casefold().split())}
     kept = []
     for hook in hooks:
         text = " ".join(hook["text"].split())
         key = text.casefold()
-        if (
-            not text
-            or len(text.split()) > HOOK_WORDS
-            or key in seen
-            or flagged(text, words)
-            or any(value not in known for _, _, value in numbers_in(text))
-        ):
+        if key in seen or not hook_fits(text, facts, words):
             logger.info("Hook left out: {}", text)
             continue
         seen.add(key)

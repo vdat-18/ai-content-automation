@@ -8,6 +8,7 @@ import { API, usePeople, useStartPipeline } from "../../hooks/useStudio";
 import { runStopped } from "../../lib/studio";
 import { deleteJson, postJson, putFile } from "../../services/http";
 import type { BriefRecord, Persona, PipelineRun, Product } from "../../types/studio";
+import { ReviewAngles } from "./ReviewAngles";
 
 // Every scene is filmed for 15 seconds but plays about 13 in the video, so the length is not exact
 const LENGTHS: Record<number, { scenes: number; about: number }> = { 15: { scenes: 1, about: 13 }, 30: { scenes: 2, about: 27 }, 45: { scenes: 3, about: 40 }, 60: { scenes: 4, about: 54 } };
@@ -79,6 +80,9 @@ export function IdeaStep({ productId, product, productType, record, run }: { pro
               <textarea rows={3} value={idea} onChange={(event) => setIdea(event.target.value)} placeholder="For example: a small rented room, window light, a friendly feeling" />
             </label>
           </section>
+
+          <ReviewAngles productId={productId} onUse={(angle) => setIdea(idea.trim() ? `${idea.trim()}
+${angle}` : angle)} />
         </div>
 
         <aside className="studio-side card pad" aria-label="Summary">

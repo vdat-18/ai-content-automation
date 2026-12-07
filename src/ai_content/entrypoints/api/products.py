@@ -33,6 +33,7 @@ from ai_content.domains.marketing.products.references import (
     ProfileGenerationError,
     ReferenceProfile,
 )
+from ai_content.domains.marketing.products.reviews import MAX_REVIEW_CHARS
 from ai_content.domains.marketing.products.service import (
     VOICEOVER_TYPES,
     KeyframeUnavailable,
@@ -830,6 +831,37 @@ async def final_video(
         headers={"Cache-Control": "no-cache"},
         filename=f"{product_id}.mp4" if download else None,
     )
+
+
+class ReviewsRequest(BaseModel):
+    # pasted reviews or comments; read once and never stored
+    text: str = Field(min_length=1, max_length=MAX_REVIEW_CHARS)
+
+
+@router.post("/{product_id}/reviews")
+async def mine_reviews(
+    product_id: str,
+    payload: ReviewsRequest,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Find the themes shoppers repeat, each with their own words as proof and a selling angle."""
+    try:
+        found = await service.mine_reviews(product_id, _media_root(), payload.text)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    except KeyframeUnavailable as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if found is None:
+        raise HTTPException(status_code=404, detail="Product not captured")
+    return found
+
+
+@router.get("/{product_id}/reviews")
+async def review_insights(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any] | None:
+    return await service.review_insights(product_id, _media_root())
 
 
 @router.post("/{product_id}/hooks")

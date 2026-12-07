@@ -38,8 +38,27 @@ Every step stores its result so a step can be rerun on its own.
 | Real product photos | Colour, shape, details; also the source images for the image model |
 | Reference images and their descriptions (written by the screening model) | Settings to borrow |
 | The user's idea (optional) | Creative direction, which the agent enriches |
+| Selling angles from reviews (optional) | Buyers' own words; see below |
 | **Creative rules** | Opening-hook rules, TikTok Shop banned words, visual rules, accumulated lessons |
 | **Product type** | A way of filming that suits the type (household goods differ from cosmetics) |
+
+### Selling angles from reviews
+
+The captured product data holds only the rating and the review count, not the review text. So
+in the Idea step the user pastes reviews or comments (one per line, or separated by blank lines;
+at least 3) and the AI groups what several shoppers repeat into at most 6 themes: what they want,
+what they feared, what disappointed them and what pleased them (`POST /products/{id}/reviews`).
+Each theme gives quotes, an angle and an opening line. "Use this angle" adds the angle to the
+idea.
+
+- `@usernames` and phone numbers are removed before the model sees the text, and the pasted
+  text is not stored: only the themes are, in `reviews/<id>.json`.
+- A quote is kept only if it is found word for word in the pasted reviews, and "in N of M
+  reviews" is counted here, not by the model. A theme without a real quote is dropped.
+- An opening line follows the hook checks (at most 10 words, no flagged word, no number the
+  product data does not give). Flagged words in the angle are shown as a warning.
+- For a complaint, the angle says what to tell buyers before they order, never that the problem
+  does not exist.
 
 ## 4. How many reference images per product
 
