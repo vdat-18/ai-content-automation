@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -13,6 +13,7 @@ from ai_content.platform.notifications import Notification, NotificationReposito
 from .calendar_export import build_ics
 from .capture_repository import PostgresCaptureRepository
 from .media_store import MediaStore
+from .originality import verdict
 from .originality_repository import PostgresOriginalityRepository
 from .reminders import due_reminders, notification_id
 from .result_repository import PostgresResultRepository
@@ -22,13 +23,21 @@ from .samples import vietnam_today
 from .silent import SILENT_VARIANT
 from .today import (
     CLOSE,
+    DAILY_DEFAULT,
+    DAILY_MAX,
+    DAILY_MIN,
     PLATFORMS,
     WEEKLY_MAX,
     WEEKLY_MIN,
     account_names,
     build_board,
+    busy_days,
+    day_summary,
+    fingerprint_id,
+    fix_first,
     output_name,
     plan_warnings,
+    preflight_output,
     source_link,
 )
 from .today_repository import PostgresTodayRepository
@@ -37,6 +46,10 @@ from .weekly import build_week
 
 # Plans that were done or skipped stay on the calendar this long
 KEEP_FINISHED = timedelta(days=14)
+
+
+# (project id, output such as "video" or "hook_2", stored originality verdict) -> preflight result
+Preflight = Callable[[str, str, dict[str, Any] | None], Awaitable[dict[str, Any] | None]]
 
 
 class PlanNotFound(LookupError):
@@ -61,6 +74,7 @@ class TodayService:
         today: Callable[[], date] = vietnam_today,
         captures: PostgresCaptureRepository | None = None,
         notifications: NotificationRepository | None = None,
+        preflight: Preflight | None = None,
     ) -> None:
         self._repository = repository
         self._results = results
@@ -73,6 +87,7 @@ class TodayService:
         self._today = today
         self._captures = captures
         self._notifications = notifications
+        self._preflight = preflight
 
     async def board(self) -> dict[str, Any]:
         projects = await self._repository.projects()
@@ -81,9 +96,10 @@ class TodayService:
         plans = await self._repository.list_plans()
         titles = await self._repository.titles()
         await self._remind(ledger["posts"], plans, samples, titles)
+        now, today = self._now(), self._today()
         board = build_board(
-            now=self._now(),
-            today=self._today(),
+            now=now,
+            today=today,
             described=ledger["posts"],
             accounts=ledger["accounts"],
             samples=samples,
@@ -94,10 +110,55 @@ class TodayService:
             projects=projects,
             titles=titles,
         )
+        target = await self.daily_target()
+        names = account_names(ledger["accounts"])
         return {
             **board,
+            "items": await self._with_preflight(board["items"]),
             "rules": {"weekly_min": WEEKLY_MIN, "weekly_max": WEEKLY_MAX, "close_days": CLOSE.days},
+            "summary": day_summary(plans, ledger["posts"], now, today),
+            "daily": {
+                "target": target,
+                "min": DAILY_MIN,
+                "max": DAILY_MAX,
+                "busy": busy_days(plans, ledger["posts"], today, target, names),
+            },
         }
+
+    async def daily_target(self) -> int:
+        """Posts per day per account the board hints at (default 1)."""
+        return int((await self._repository.settings()).get("posts_per_day", DAILY_DEFAULT))
+
+    async def set_daily_target(self, posts_per_day: int) -> int:
+        if not DAILY_MIN <= posts_per_day <= DAILY_MAX:
+            raise ValueError(f"Posts per day must be {DAILY_MIN}-{DAILY_MAX}")
+        await self._repository.save_settings({"posts_per_day": posts_per_day})
+        return posts_per_day
+
+    async def _with_preflight(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The "Ready to post" items with their "Fix first" badge, from the stored data only: at
+        most MAX_READY outputs, one brief read each, the fingerprints read once."""
+        ready = [i for i in items if i["kind"] == "post"]
+        if self._preflight is None or not ready:
+            return items
+        fingerprints = {f["output_id"]: f for f in await self._originality.all()}
+        for item in ready:
+            source = item["source"]
+            output = preflight_output(source["source_kind"], source["variant_id"])
+            if output is None:
+                continue
+            target = fingerprints.get(
+                fingerprint_id(source["source_kind"], source["source_id"], source["variant_id"])
+            )
+            stored = (
+                verdict(target, [f for f in fingerprints.values() if f is not target])
+                if target
+                else None
+            )
+            result = await self._preflight(source["source_id"], output, stored)
+            if result is not None:
+                item["preflight"] = fix_first(result)
+        return items
 
     async def finished_outputs(self) -> list[dict[str, Any]]:
         """Every made output of every project, posted or not."""
@@ -168,11 +229,15 @@ class TodayService:
         return await self._described(plan["plan_id"])
 
     async def reschedule(self, plan_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        """Move a plan to another time, platform or account; an empty `account_id` removes the
+        account."""
         plan = await self._open_plan(plan_id)
-        if changes.get("account_id") or "platform" in changes:
+        if "account_id" in changes:
+            changes = {**changes, "account_id": changes["account_id"] or None}
+        if "account_id" in changes or "platform" in changes:
             await check_account(
                 self._result_repository,
-                changes.get("account_id") or plan["account_id"],
+                changes["account_id"] if "account_id" in changes else plan["account_id"],
                 changes.get("platform", plan["platform"]),
             )
         await self._repository.update_plan(plan_id, changes)

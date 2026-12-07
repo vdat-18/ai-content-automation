@@ -116,6 +116,7 @@ img { max-width: 100%; }
 .pill { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--brand-soft); color: var(--brand); }
 .pill-ok { background: var(--ok-soft); color: var(--ok); }
 .pill-warn { background: var(--warn-soft); color: var(--warn); }
+.pill-danger { background: var(--danger-soft); color: var(--danger); }
 .pill-quiet { background: var(--soft); color: var(--ink-2); }
 .chip {
   padding: 10px 18px; border-radius: 999px; border: 1.5px solid var(--line-2); background: var(--paper); color: var(--ink-2);

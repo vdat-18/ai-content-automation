@@ -23,9 +23,10 @@ from datetime import date, datetime, timedelta
 from typing import Any
 
 from .originality import NEAR, SAME, compare, display_name, percent
+from .preflight import FAIL, WARN
 from .projects import product_of
 from .results import group_key
-from .samples import deadline_state
+from .samples import deadline_state, vietnam_date
 from .series import part_label, series_parts
 
 WEEKLY_MIN = 2
@@ -41,6 +42,8 @@ PLAN_LOOKAHEAD = timedelta(hours=24)
 # window closes (the next one takes over)
 MEASURE_WINDOWS = ((24, 24, 68, "24 hours"), (72, 68, 164, "3 days"), (168, 164, 336, "7 days"))
 MAX_READY = 8
+# Posts per day per account: a hint, never a block (2-5 a week is the healthy rhythm)
+DAILY_DEFAULT, DAILY_MIN, DAILY_MAX = 1, 1, 5
 MAX_TRENDS = 3
 MIN_TREND_SCORE = 50.0
 
@@ -415,6 +418,73 @@ def trend_items(products: list[dict[str, Any]], started: set[str]) -> list[dict[
             )
         )
     return items[:MAX_TRENDS]
+
+
+def preflight_output(kind: str, variant: str | None) -> str | None:
+    """The `output` of the product preflight for a finished output, None when it has no such check
+    (dubbed videos and LIVE clips)."""
+    return {"video": "video", "silent": "silent", "carousel": "photos"}.get(kind) or (
+        variant if kind in ("hook", "reply") else None
+    )
+
+
+def fix_first(result: dict[str, Any]) -> dict[str, Any]:
+    """The preflight result as a small badge: how many checks fail or warn, and the first problem
+    (a failure before a warning)."""
+    problems = sorted(
+        (c for c in result["checks"] if c["status"] in (FAIL, WARN)),
+        key=lambda c: c["status"] != FAIL,
+    )
+    first = problems[0] if problems else None
+    text = first and (f"{first['label']}: {first['reason']}" if first["reason"] else first["label"])
+    return {
+        "verdict": result["verdict"],
+        "fail": result["counts"][FAIL],
+        "warn": result["counts"][WARN],
+        "first_problem": text,
+    }
+
+
+def day_summary(
+    plans: list[dict[str, Any]], described: list[dict[str, Any]], now: datetime, today: date
+) -> dict[str, int]:
+    """Posts made today (Vietnam date), plans still ahead today, and plans whose time has passed
+    without being done or skipped."""
+    open_plans = [p for p in plans if p["status"] == "planned"]
+    return {
+        "posted": sum(1 for p in described if vietnam_date(p["posted_at"]) == today),
+        "planned": sum(
+            1
+            for p in open_plans
+            if p["planned_at"] >= now and vietnam_date(p["planned_at"]) == today
+        ),
+        "missed": sum(1 for p in open_plans if p["planned_at"] < now),
+    }
+
+
+def busy_days(
+    plans: list[dict[str, Any]],
+    described: list[dict[str, Any]],
+    today: date,
+    target: int,
+    names: dict[str, str],
+) -> list[dict[str, Any]]:
+    """The days from today on with more posts and plans than `target` on one account (one
+    platform while it has no account), soonest first."""
+    counts: dict[tuple[date, str], int] = {}
+    where_of: dict[str, dict[str, Any]] = {}
+    for item, moment in [
+        *((p, p["posted_at"]) for p in described),
+        *((p, p["planned_at"]) for p in plans if p["status"] == "planned"),
+    ]:
+        key = (vietnam_date(moment), group_key(item))
+        counts[key] = counts.get(key, 0) + 1
+        where_of[key[1]] = item
+    return [
+        {"date": day.isoformat(), "name": where(where_of[key], names), "count": count}
+        for (day, key), count in sorted(counts.items())
+        if day >= today and count > target
+    ]
 
 
 def build_board(

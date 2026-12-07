@@ -657,14 +657,24 @@ async def get_today_service(request: Request) -> AsyncIterator[TodayService]:
     postgres = _postgres_runtime(request)
     settings = get_runtime_settings()
     media = MediaStore(settings.data_root / "media", _remote_media(settings))
-    yield TodayService(
-        postgres.today_repository,
-        ResultService(postgres.result_repository, media),
-        postgres.result_repository,
-        postgres.sample_repository,
-        TrendService(postgres.trend_repository),
-        postgres.originality_repository,
-        media,
-        captures=postgres.capture_repository,
-        notifications=postgres.notification_repository,
-    )
+    async with product_catalog_scope(postgres) as catalog:
+
+        async def preflight(
+            project_id: str, output: str, originality: dict[str, Any] | None
+        ) -> dict[str, Any] | None:
+            return await catalog.preflight(
+                project_id, settings.data_root / "media", output, originality
+            )
+
+        yield TodayService(
+            postgres.today_repository,
+            ResultService(postgres.result_repository, media),
+            postgres.result_repository,
+            postgres.sample_repository,
+            TrendService(postgres.trend_repository),
+            postgres.originality_repository,
+            media,
+            captures=postgres.capture_repository,
+            notifications=postgres.notification_repository,
+            preflight=preflight,
+        )

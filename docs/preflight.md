@@ -65,7 +65,7 @@ và kiểm tra trùng lặp.
 - Danh sách lời hứa hiệu quả (`EFFECT_CLAIMS` trong `domains/marketing/products/preflight.py`) ngắn và chỉ
   khớp nguyên từ; chỉ cảnh báo, không thay cho việc tự đọc lại. Từ cấm vẫn lấy từ `config/flagged_words.json`.
 - Ngưỡng 4 giây và 3-5 hashtag là ước lượng từ khuyến nghị của TikTok Shop Academy và Facebook, chưa đo trên dữ liệu thật.
-- Bảng Today chưa hiện "Fix first": tính nó cần đọc kịch bản, gói đăng bài và tệp của từng bài, nặng hơn các
-  quy tắc hiện có của bảng.
+- Bảng Today hiện huy hiệu "Fix first" trên các mục "Ready to post" (tối đa 8), xem `docs/today-board.md`;
+  kế hoạch trong lịch, video lồng tiếng và clip LIVE chưa có huy hiệu.
 - Thẻ không kiểm tra các cài đặt chỉ bật được trong ứng dụng TikTok (nhãn "Nội dung do AI tạo", nội dung thương hiệu);
   chúng nằm trong checklist đăng bài.
