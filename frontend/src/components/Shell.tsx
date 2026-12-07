@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { BarChart3, Bell, Film, Home, Menu, Mic, Moon, Package, PackageCheck, Sparkles, Sun, TrendingUp } from "lucide-react";
+import { BarChart3, Bell, CalendarCheck, Film, Home, Menu, Mic, Moon, Package, PackageCheck, Sparkles, Sun, TrendingUp } from "lucide-react";
 import { Suspense, useState } from "react";
 import { NavLink, Outlet } from "react-router-dom";
 import { useNotifications } from "../hooks/useNotifications";
@@ -9,6 +9,7 @@ import { Skeleton } from "./ui";
 
 const NAV = [
   { to: "/", label: "Home", icon: Home, end: true },
+  { to: "/today", label: "Today", icon: CalendarCheck, end: false },
   { to: "/products", label: "Products", icon: Package, end: false },
   { to: "/videos", label: "My videos", icon: Film, end: false },
   { to: "/dub", label: "Dub video", icon: Mic, end: false },

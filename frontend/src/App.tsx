@@ -4,6 +4,7 @@ import { Shell } from "./components/Shell";
 import { Skeleton } from "./components/ui";
 
 const HomePage = lazy(() => import("./pages/Home").then((module) => ({ default: module.HomePage })));
+const TodayPage = lazy(() => import("./pages/Today").then((module) => ({ default: module.TodayPage })));
 const ProductsPage = lazy(() => import("./pages/Products").then((module) => ({ default: module.ProductsPage })));
 const VideosPage = lazy(() => import("./pages/Videos").then((module) => ({ default: module.VideosPage })));
 const DubPage = lazy(() => import("./pages/Dub").then((module) => ({ default: module.DubPage })));
@@ -20,6 +21,7 @@ export default function App() {
       <Routes>
         <Route element={<Shell />}>
           <Route index element={<HomePage />} />
+          <Route path="today" element={<TodayPage />} />
           <Route path="products" element={<ProductsPage />} />
           <Route path="videos" element={<VideosPage />} />
           <Route path="dub" element={<DubPage />} />
