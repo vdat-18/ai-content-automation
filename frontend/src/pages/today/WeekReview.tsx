@@ -22,6 +22,8 @@ function PostLine({ heading, post }: { heading: string; post: WeekPost }) {
   );
 }
 
+const hasContent = (group: WeekGroup) => group.days_since_last !== null || group.best !== null || group.worst !== null || group.unmeasured > 0 || group.baseline !== null;
+
 function Group({ group, min, max }: { group: WeekGroup; min: number; max: number }) {
   const state = STATE[group.state];
   return (
@@ -53,7 +55,7 @@ export function WeekReview() {
     <section className="stack" aria-labelledby="week">
       <h2 id="week">This week</h2>
       <p className="muted">The last 7 days per account, compared with that account's own usual views.</p>
-      {groups.map((group) => <Group key={group.key} group={group} min={target.min} max={target.max} />)}
+      {groups.filter(hasContent).map((group) => <Group key={group.key} group={group} min={target.min} max={target.max} />)}
 
       {compared.some(([, found]) => found) && (
         <div className="card stack" style={{ padding: 14, gap: 6 }}>
