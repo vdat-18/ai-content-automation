@@ -38,6 +38,7 @@ from ai_content.domains.marketing.products.posting import PostingPackageWriter
 from ai_content.domains.marketing.products.reference_ad import AdAnalyzer
 from ai_content.domains.marketing.products.reference_picker import ShotReferencePicker
 from ai_content.domains.marketing.products.replies import ReplyWriter
+from ai_content.domains.marketing.products.results import ResultService
 from ai_content.domains.marketing.products.reviews import ReviewMiner
 from ai_content.domains.marketing.products.samples import SampleService
 from ai_content.domains.marketing.products.service import ProductCatalogService
@@ -554,5 +555,14 @@ async def get_sample_service(request: Request) -> AsyncIterator[SampleService]:
     yield SampleService(
         postgres.sample_repository,
         postgres.notification_repository,
+        MediaStore(settings.data_root / "media", _remote_media(settings)),
+    )
+
+
+async def get_result_service(request: Request) -> AsyncIterator[ResultService]:
+    """Yield the results ledger, which reads the saved hooks of a project from the media store."""
+    settings = get_runtime_settings()
+    yield ResultService(
+        _postgres_runtime(request).result_repository,
         MediaStore(settings.data_root / "media", _remote_media(settings)),
     )

@@ -27,6 +27,7 @@ from .dependencies import check_runtime_readiness, get_runtime_settings, lifespa
 from .dubs import router as dubs_router
 from .notifications import router as notifications_router
 from .products import router as products_router
+from .results import router as results_router
 from .samples import router as samples_router
 
 _APPLICATION_SETTINGS = ApplicationSettings()
@@ -60,6 +61,7 @@ app.include_router(creative_knowledge_router)
 app.include_router(dubs_router)
 app.include_router(notifications_router)
 app.include_router(products_router)
+app.include_router(results_router)
 app.include_router(samples_router)
 
 

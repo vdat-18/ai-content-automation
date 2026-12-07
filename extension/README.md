@@ -25,7 +25,7 @@ Runs in your own Chrome. You log in and solve any security check; the extension 
 - A product page that stays empty is skipped; a product not sold in your region is skipped and remembered.
 - TikTok and Pinterest runs are separate: each has its own queue, tabs and pauses.
 - The extension never solves captchas: you do, and it carries on.
-- Tests: `node --test extension/tests/background.test.cjs`.
+- Tests: `node --test extension/tests/`.
 
 ## Dub a Douyin video
 
@@ -34,3 +34,14 @@ Open a video on `www.douyin.com`, let it play, fill in the creator (shown as the
 - Only `douyin.com`, `douyinvod.com` and `douyincdn.com` addresses are fetched.
 - Streamed videos (`blob:` addresses) cannot be copied; download the file yourself and upload it on the Dub page.
 - Douyin changes its pages often; this was not run against the live site, so expect to adjust `douyin.js`.
+
+## Send a post's numbers to the results ledger
+
+Open the analytics page of one of **your own** posts in TikTok Studio (`www.tiktok.com/tiktokstudio/...`),
+wait for the numbers to load and press "Send these numbers to the ledger". `studio.js` reads the label and
+value pairs the page shows (only when you press the button, never by itself) and sends them with the page
+address to `POST /api/v1/results/capture`, which keeps the labels it knows and lists the others. Add the post
+on the Results page first; it is found by the video id in its address. See `docs/results-ledger.md`.
+
+- The parser was written against a hand-written page (`tests/fixtures/studio-analytics.html`), not the live
+  site; TikTok Studio changes its pages, so expect to adjust `studio.js`.

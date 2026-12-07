@@ -1,0 +1,85 @@
+export type Platform = "tiktok" | "facebook" | "instagram" | "youtube";
+export type SourceKind = "video" | "hook" | "carousel" | "reply" | "dub";
+
+export interface Metrics {
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  shares: number | null;
+  saves: number | null;
+  avg_watch_seconds: number | null;
+  /** percentages 0-100 */
+  completion_rate: number | null;
+  search_share: number | null;
+  for_you_share: number | null;
+  new_followers: number | null;
+  orders: number | null;
+  gmv: number | null;
+}
+
+export interface Snapshot extends Metrics {
+  snapshot_id: string;
+  post_id: string;
+  captured_at: string;
+  source: "form" | "csv" | "extension";
+}
+
+export interface PostAttributes {
+  platform: Platform;
+  post_url: string;
+  posted_at: string;
+  hook_text: string;
+  selling_angle: string;
+  music: boolean | null;
+  search_keyword: string;
+  duration_seconds: number | null;
+}
+
+export interface Post extends PostAttributes {
+  post_id: string;
+  source_kind: SourceKind;
+  /** a studio project id, or a dub id */
+  source_id: string;
+  /** hook_N or reply_N */
+  variant_id: string | null;
+  platform_post_id: string | null;
+  source_label: string;
+  age_days: number;
+  snapshots: Snapshot[];
+  latest: Snapshot | null;
+  /** views of the first snapshot taken a day or more after posting */
+  reference_views: number | null;
+  /** reference views divided by the platform's baseline */
+  ratio: number | null;
+  daily_views: number[];
+  flag: { reason: "low" | "falling"; action: "new_hook" | "reply_video" | "new_cover_keyword"; advice: string } | null;
+}
+
+export interface WinsRow {
+  value: string;
+  posts: number;
+  median_ratio: number;
+  few: boolean;
+}
+
+export interface Ledger {
+  posts: Post[];
+  baselines: Record<string, { median_views: number; posts: number }>;
+  wins: { attribute: string; label: string; rows: WinsRow[] }[];
+  rules: { few_posts: number; low_ratio: number; review_days: number; early_exit_completion: number };
+}
+
+export type NewPost = Partial<PostAttributes> & Pick<PostAttributes, "platform" | "post_url" | "posted_at"> & {
+  source_kind: SourceKind;
+  source_id: string;
+  variant_id?: string;
+};
+
+export interface ImportReport {
+  matched_columns: Record<string, string>;
+  ignored_columns: string[];
+  has_post_column: boolean;
+  rows: number;
+  imported: number;
+  unmatched: { line: number | null; post: string | null; reason: string }[];
+}

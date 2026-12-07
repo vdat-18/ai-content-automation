@@ -1,0 +1,133 @@
+"""PostgreSQL adapter for the results ledger: posts of the outputs and their measured numbers."""
+
+from __future__ import annotations
+
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import delete, func, insert, select, update
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from ai_content.platform.database.schema import (
+    dub_projects,
+    post_metrics,
+    product_briefs,
+    published_posts,
+)
+
+from .result_metrics import METRICS
+
+POST_COLUMNS = (
+    "post_id",
+    "source_kind",
+    "source_id",
+    "variant_id",
+    "platform",
+    "post_url",
+    "platform_post_id",
+    "posted_at",
+    "hook_text",
+    "selling_angle",
+    "music",
+    "search_keyword",
+    "duration_seconds",
+)
+# What was posted never changes; record another post instead
+CHANGEABLE = frozenset(POST_COLUMNS) - {"post_id", "source_kind", "source_id", "variant_id"}
+SNAPSHOT_COLUMNS = ("snapshot_id", "post_id", "captured_at", "source", *METRICS)
+
+
+def _plain(row: Any, columns: tuple[str, ...]) -> dict[str, Any]:
+    record = dict(zip(columns, row, strict=True))
+    return {k: float(v) if isinstance(v, Decimal) else v for k, v in record.items()}
+
+
+class PostgresResultRepository:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self._engine = engine
+
+    async def source_exists(self, kind: str, source_id: str) -> bool:
+        """A dub, or a studio project for every other kind of output."""
+        table, key = (
+            (dub_projects, dub_projects.c.dub_id)
+            if kind == "dub"
+            else (product_briefs, product_briefs.c.product_id)
+        )
+        async with self._engine.connect() as connection:
+            found = await connection.execute(select(key).select_from(table).where(key == source_id))
+            return found.first() is not None
+
+    async def selling_angle(self, project_id: str) -> str:
+        statement = select(product_briefs.c.brief["selling_angle"].astext).where(
+            product_briefs.c.product_id == project_id
+        )
+        async with self._engine.connect() as connection:
+            return (await connection.execute(statement)).scalar_one_or_none() or ""
+
+    async def create_post(self, values: dict[str, Any]) -> None:
+        async with self._engine.begin() as connection:
+            await connection.execute(insert(published_posts).values(**values))
+
+    async def url_taken(self, post_url: str, other_than: str = "") -> bool:
+        statement = select(published_posts.c.post_id).where(
+            published_posts.c.post_url == post_url, published_posts.c.post_id != other_than
+        )
+        async with self._engine.connect() as connection:
+            return (await connection.execute(statement)).first() is not None
+
+    async def get_post(self, post_id: str) -> dict[str, Any] | None:
+        statement = select(*(published_posts.c[n] for n in POST_COLUMNS)).where(
+            published_posts.c.post_id == post_id
+        )
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).one_or_none()
+        return _plain(row, POST_COLUMNS) if row else None
+
+    async def list_posts(self) -> list[dict[str, Any]]:
+        """Newest post first."""
+        statement = select(*(published_posts.c[n] for n in POST_COLUMNS)).order_by(
+            published_posts.c.posted_at.desc(), published_posts.c.post_id
+        )
+        async with self._engine.connect() as connection:
+            return [_plain(row, POST_COLUMNS) for row in (await connection.execute(statement))]
+
+    async def update_post(self, post_id: str, changes: dict[str, Any]) -> bool:
+        unknown = set(changes) - CHANGEABLE
+        if unknown:
+            raise ValueError(f"A post does not have these changeable fields: {sorted(unknown)}")
+        statement = (
+            update(published_posts)
+            .where(published_posts.c.post_id == post_id)
+            .values(**changes, updated_at=func.now())
+        )
+        async with self._engine.begin() as connection:
+            return (await connection.execute(statement)).rowcount > 0
+
+    async def delete_post(self, post_id: str) -> bool:
+        """Removes its snapshots too."""
+        async with self._engine.begin() as connection:
+            result = await connection.execute(
+                delete(published_posts).where(published_posts.c.post_id == post_id)
+            )
+        return result.rowcount > 0
+
+    async def add_snapshots(self, snapshots: list[dict[str, Any]]) -> None:
+        if not snapshots:
+            return
+        async with self._engine.begin() as connection:
+            await connection.execute(insert(post_metrics), snapshots)
+
+    async def delete_snapshot(self, snapshot_id: str) -> bool:
+        async with self._engine.begin() as connection:
+            result = await connection.execute(
+                delete(post_metrics).where(post_metrics.c.snapshot_id == snapshot_id)
+            )
+        return result.rowcount > 0
+
+    async def snapshots(self) -> list[dict[str, Any]]:
+        """Every snapshot, oldest first."""
+        statement = select(*(post_metrics.c[n] for n in SNAPSHOT_COLUMNS)).order_by(
+            post_metrics.c.captured_at, post_metrics.c.created_at, post_metrics.c.snapshot_id
+        )
+        async with self._engine.connect() as connection:
+            return [_plain(row, SNAPSHOT_COLUMNS) for row in (await connection.execute(statement))]

@@ -1,0 +1,383 @@
+"""The results ledger: where each output was posted, its numbers over time and what won.
+
+A post is judged against the account's own baseline, the median views of its posts on the same
+platform measured a day or more after posting, never against a "virality score". Grouping the
+posts by what they were made of (format, hook, selling angle, music, keyword, length) shows what
+won on this account, with a warning while a group has too few posts to trust.
+"""
+
+from __future__ import annotations
+
+import json
+import statistics
+from collections import defaultdict
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from itertools import pairwise
+from typing import Any
+from uuid import uuid4
+
+from .media_store import MediaStore
+from .result_metrics import METRICS, Reading, read_export, read_labels, same_url, tiktok_video_id
+from .result_repository import CHANGEABLE, PostgresResultRepository
+
+BASELINE_AGE = timedelta(hours=24)
+FEW_POSTS = 5
+LOW_RATIO = 0.5
+REVIEW_AGE = timedelta(days=3)
+# Three daily view counts in a row, each lower than the one before
+FALLING_STEPS = 3
+# Percent of viewers who watch to the end below which the opening is the likely problem
+EARLY_EXIT_COMPLETION = 30.0
+
+KIND_LABELS = {
+    "video": "Product video",
+    "hook": "Hook variant",
+    "carousel": "Photo post",
+    "reply": "Reply video",
+    "dub": "Dubbed video",
+}
+# Outputs whose opening can be remade from the same clips, and those a reply video can follow
+_HOOK_KINDS = frozenset({"video", "hook"})
+_PROJECT_KINDS = frozenset({"video", "hook", "carousel", "reply"})
+_VARIANT_PREFIX = {"hook": "hook_", "reply": "reply_"}
+
+
+class ResultNotFound(LookupError):
+    pass
+
+
+class ResultConflict(Exception):
+    pass
+
+
+def _age(post: dict[str, Any], at: datetime) -> timedelta:
+    return at - post["posted_at"]
+
+
+def reference_views(post: dict[str, Any], snapshots: list[dict[str, Any]]) -> int | None:
+    """Views of the first snapshot taken at least 24 hours after posting: the number compared
+    with the baseline, so every post is compared at about the same age."""
+    return next(
+        (
+            int(s["views"])
+            for s in snapshots
+            if s["views"] is not None and _age(post, s["captured_at"]) >= BASELINE_AGE
+        ),
+        None,
+    )
+
+
+def daily_views(post: dict[str, Any], snapshots: list[dict[str, Any]]) -> list[float]:
+    """Views per day between consecutive snapshots, starting from zero when it was posted."""
+    points = [(post["posted_at"], 0.0)] + [
+        (s["captured_at"], float(s["views"])) for s in snapshots if s["views"] is not None
+    ]
+    rates = []
+    for (start, before), (end, after) in pairwise(points):
+        days = (end - start).total_seconds() / 86400
+        if days > 0:
+            rates.append(round(max(after - before, 0.0) / days, 1))
+    return rates
+
+
+def steadily_falling(rates: list[float]) -> bool:
+    recent = rates[-FALLING_STEPS:]
+    return len(recent) == FALLING_STEPS and all(b < a for a, b in pairwise(recent))
+
+
+def suggestion(post: dict[str, Any], latest: dict[str, Any] | None, reason: str) -> dict[str, str]:
+    """The cheapest way to give a weak post another chance. Reposting the same video is never
+    suggested: platforms treat it as a duplicate."""
+    latest = latest or {}
+    completion = latest.get("completion_rate")
+    if (
+        completion is not None
+        and completion < EARLY_EXIT_COMPLETION
+        and post["source_kind"] in (_HOOK_KINDS)
+    ):
+        return {
+            "action": "new_hook",
+            "advice": f"Only {completion:g}% watch to the end, so the opening loses people: make "
+            "a new hook variant from the same clips (no new clip is paid for).",
+        }
+    if reason == "falling" and latest.get("comments") and post["source_kind"] in _PROJECT_KINDS:
+        return {
+            "action": "reply_video",
+            "advice": "Views are falling but people comment: answer the top comment with a reply "
+            "video, which sends viewers back to this post.",
+        }
+    return {
+        "action": "new_cover_keyword",
+        "advice": "Try a new cover and a search keyword in the caption (free). If the platform "
+        "does not let you edit the post, use them on the next post of this product.",
+    }
+
+
+def baselines(views_by_platform: dict[str, list[int]]) -> dict[str, dict[str, Any]]:
+    return {
+        platform: {"median_views": statistics.median(views), "posts": len(views)}
+        for platform, views in views_by_platform.items()
+        if views
+    }
+
+
+def _length(seconds: int | None) -> str | None:
+    if seconds is None:
+        return None
+    if seconds <= 15:
+        return "15 s or less"
+    if seconds <= 30:
+        return "16-30 s"
+    return "31-60 s" if seconds <= 60 else "over 60 s"
+
+
+def _music(post: dict[str, Any]) -> str | None:
+    return None if post["music"] is None else ("With music" if post["music"] else "No music")
+
+
+_ATTRIBUTES: tuple[tuple[str, str, Callable[[dict[str, Any]], str | None]], ...] = (
+    ("format", "Format", lambda post: KIND_LABELS[post["source_kind"]]),
+    ("hook", "Hook", lambda post: post["hook_text"] or None),
+    ("selling_angle", "Selling angle", lambda post: post["selling_angle"] or None),
+    ("music", "Music", _music),
+    ("search_keyword", "Search keyword", lambda post: post["search_keyword"] or "No keyword"),
+    ("length", "Length", lambda post: _length(post["duration_seconds"])),
+    ("platform", "Platform", lambda post: post["platform"]),
+)
+
+
+def what_wins(posts: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """For each attribute, its values with the number of posts and their median ratio to the
+    baseline, best first; a value with fewer than 5 posts is marked as too few to trust."""
+    table = []
+    for key, label, value_of in _ATTRIBUTES:
+        groups: dict[str, list[float]] = defaultdict(list)
+        for post in posts:
+            value = value_of(post)
+            if post["ratio"] is not None and value is not None:
+                groups[value].append(post["ratio"])
+        rows = [
+            {
+                "value": value,
+                "posts": len(ratios),
+                "median_ratio": round(statistics.median(ratios), 2),
+                "few": len(ratios) < FEW_POSTS,
+            }
+            for value, ratios in groups.items()
+        ]
+        rows.sort(key=lambda row: (-row["median_ratio"], -row["posts"], row["value"]))
+        table.append({"attribute": key, "label": label, "rows": rows})
+    return table
+
+
+def analyse(
+    posts: list[dict[str, Any]], snapshots: list[dict[str, Any]], now: datetime
+) -> dict[str, Any]:
+    """Each post with its snapshots, ratio to its platform's baseline and any warning; the
+    baselines; and what won."""
+    by_post: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for snapshot in snapshots:
+        by_post[snapshot["post_id"]].append(snapshot)
+    views_by_platform: dict[str, list[int]] = defaultdict(list)
+    references = {}
+    for post in posts:
+        references[post["post_id"]] = reference_views(post, by_post[post["post_id"]])
+        if references[post["post_id"]] is not None:
+            views_by_platform[post["platform"]].append(references[post["post_id"]])
+    base = baselines(views_by_platform)
+
+    described = []
+    for post in posts:
+        own = by_post[post["post_id"]]
+        reference = references[post["post_id"]]
+        median = base.get(post["platform"], {}).get("median_views")
+        ratio = round(reference / median, 2) if reference is not None and median else None
+        rates = daily_views(post, own)
+        reason = None
+        if _age(post, now) >= REVIEW_AGE:
+            if ratio is not None and ratio < LOW_RATIO:
+                reason = "low"
+            elif steadily_falling(rates):
+                reason = "falling"
+        latest = own[-1] if own else None
+        described.append(
+            {
+                **post,
+                "source_label": KIND_LABELS[post["source_kind"]],
+                "age_days": round(_age(post, now).total_seconds() / 86400, 1),
+                "snapshots": own,
+                "latest": latest,
+                "reference_views": reference,
+                "ratio": ratio,
+                "daily_views": rates,
+                "flag": reason and {"reason": reason, **suggestion(post, latest, reason)},
+            }
+        )
+    return {
+        "posts": described,
+        "baselines": base,
+        "wins": what_wins(described),
+    }
+
+
+def _report(reading: Reading, imported: int, unmatched: list[dict[str, Any]]) -> dict[str, Any]:
+    return {
+        "matched_columns": reading.matched,
+        "ignored_columns": reading.ignored,
+        "has_post_column": any(f in {"post_url", "video_id"} for f in reading.matched.values()),
+        "rows": len(reading.rows),
+        "imported": imported,
+        "unmatched": unmatched,
+    }
+
+
+class ResultService:
+    def __init__(
+        self,
+        repository: PostgresResultRepository,
+        media: MediaStore,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self._repository = repository
+        self._media = media
+        self._now = now
+
+    async def ledger(self) -> dict[str, Any]:
+        posts = await self._repository.list_posts()
+        return analyse(posts, await self._repository.snapshots(), self._now())
+
+    async def create_post(self, values: dict[str, Any]) -> dict[str, Any]:
+        kind, variant = values["source_kind"], values.get("variant_id")
+        prefix = _VARIANT_PREFIX.get(kind)
+        if (variant is None) != (prefix is None) or (variant and not variant.startswith(prefix)):
+            raise ValueError(
+                "A hook variant needs its hook id (hook_N), a reply video its reply id "
+                "(reply_N), and other outputs none"
+            )
+        if not await self._repository.source_exists(kind, values["source_id"]):
+            raise ResultNotFound("No such video, photo post or dub")
+        if await self._repository.url_taken(values["post_url"]):
+            raise ResultConflict("This post is already in the ledger")
+        post = {
+            "variant_id": None,
+            "music": None,
+            "duration_seconds": None,
+            **values,
+            "post_id": uuid4().hex,
+            "platform_post_id": self._platform_id(values["platform"], values["post_url"]),
+            "hook_text": values.get("hook_text") or await self._hook_text(values),
+            "selling_angle": values.get("selling_angle")
+            or (
+                await self._repository.selling_angle(values["source_id"])
+                if kind in _PROJECT_KINDS
+                else ""
+            ),
+            "search_keyword": values.get("search_keyword") or "",
+        }
+        await self._repository.create_post(post)
+        return await self._get(post["post_id"])
+
+    async def update_post(self, post_id: str, changes: dict[str, Any]) -> dict[str, Any]:
+        current = await self._get(post_id)
+        if "post_url" in changes and await self._repository.url_taken(
+            changes["post_url"], other_than=post_id
+        ):
+            raise ResultConflict("This post is already in the ledger")
+        if "post_url" in changes or "platform" in changes:
+            changes["platform_post_id"] = self._platform_id(
+                changes.get("platform", current["platform"]),
+                changes.get("post_url", current["post_url"]),
+            )
+        await self._repository.update_post(
+            post_id, {k: v for k, v in changes.items() if k in CHANGEABLE}
+        )
+        return await self._get(post_id)
+
+    async def delete_post(self, post_id: str) -> None:
+        if not await self._repository.delete_post(post_id):
+            raise ResultNotFound("No such post")
+
+    async def add_snapshot(
+        self, post_id: str, metrics: dict[str, Any], captured_at: datetime | None
+    ) -> dict[str, Any]:
+        await self._get(post_id)
+        await self._repository.add_snapshots(
+            [self._snapshot(post_id, metrics, captured_at, "form")]
+        )
+        return await self._get(post_id)
+
+    async def delete_snapshot(self, snapshot_id: str) -> None:
+        if not await self._repository.delete_snapshot(snapshot_id):
+            raise ResultNotFound("No such snapshot")
+
+    async def import_export(self, text: str, captured_at: datetime | None) -> dict[str, Any]:
+        """Add a snapshot for every row of a CSV export that names a post of the ledger."""
+        return await self._store(read_export(text), captured_at, "csv")
+
+    async def capture_page(
+        self, page_url: str, pairs: list[tuple[str, str]], captured_at: datetime | None
+    ) -> dict[str, Any]:
+        """Add a snapshot from the numbers shown on one post's analytics page."""
+        reading = read_labels(pairs)
+        row = reading.rows[0]
+        row["post_url"] = row["post_url"] or page_url
+        row["video_id"] = row["video_id"] or tiktok_video_id(page_url)
+        return await self._store(reading, captured_at, "extension")
+
+    async def _store(
+        self, reading: Reading, captured_at: datetime | None, source: str
+    ) -> dict[str, Any]:
+        posts = await self._repository.list_posts()
+        by_id = {p["platform_post_id"]: p["post_id"] for p in posts if p["platform_post_id"]}
+        by_url = {same_url(p["post_url"]): p["post_id"] for p in posts}
+        snapshots, unmatched = [], []
+        for row in reading.rows:
+            post_id = by_id.get(row["video_id"] or "") or by_url.get(
+                same_url(row["post_url"] or "")
+            )
+            if post_id is None or not row["metrics"]:
+                unmatched.append(
+                    {
+                        "line": row.get("line"),
+                        "post": row["post_url"] or row["video_id"],
+                        "reason": "no numbers" if post_id else "not in the ledger",
+                    }
+                )
+                continue
+            snapshots.append(self._snapshot(post_id, row["metrics"], captured_at, source))
+        await self._repository.add_snapshots(snapshots)
+        return _report(reading, len(snapshots), unmatched)
+
+    def _snapshot(
+        self, post_id: str, metrics: dict[str, Any], captured_at: datetime | None, source: str
+    ) -> dict[str, Any]:
+        return {
+            **{name: metrics.get(name) for name in METRICS},
+            "snapshot_id": uuid4().hex,
+            "post_id": post_id,
+            "captured_at": captured_at or self._now(),
+            "source": source,
+        }
+
+    @staticmethod
+    def _platform_id(platform: str, post_url: str) -> str | None:
+        return tiktok_video_id(post_url) if platform == "tiktok" else None
+
+    async def _hook_text(self, values: dict[str, Any]) -> str:
+        """The text of the hook variant that was posted, from the hooks saved in the studio."""
+        if values["source_kind"] != "hook":
+            return ""
+        relative = f"videos/{values['source_id']}/hooks.json"
+        if not await self._media.exists(relative):
+            return ""
+        saved = json.loads(await self._media.read(relative))
+        return next(
+            (h["text"] for h in saved.get("hooks") or [] if h["id"] == values["variant_id"]), ""
+        )
+
+    async def _get(self, post_id: str) -> dict[str, Any]:
+        post = await self._repository.get_post(post_id)
+        if post is None:
+            raise ResultNotFound("No such post")
+        return post

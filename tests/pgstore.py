@@ -14,6 +14,7 @@ from ai_content.domains.marketing.creative_knowledge.repositories import (
 )
 from ai_content.domains.marketing.products.dub_repository import PostgresDubRepository
 from ai_content.domains.marketing.products.repositories import PostgresProductRepository
+from ai_content.domains.marketing.products.result_repository import PostgresResultRepository
 from ai_content.domains.marketing.products.sample_repository import PostgresSampleRepository
 from ai_content.entrypoints.postgres_runtime import PostgresRuntimeContainer
 from ai_content.platform.ai_usage import PostgresAIUsageRepository
@@ -70,6 +71,10 @@ def dub_repository() -> PostgresDubRepository:
 
 def sample_repository() -> PostgresSampleRepository:
     return PostgresSampleRepository(_engine())
+
+
+def result_repository() -> PostgresResultRepository:
+    return PostgresResultRepository(_engine())
 
 
 def usage_repository() -> PostgresAIUsageRepository:
