@@ -100,6 +100,11 @@ _MULTIPLIERS |= {"b": 1e9, "ty": 1e9}
 _TIME_UNITS = {"h": 3600, "gio": 3600, "m": 60, "min": 60, "phut": 60, "s": 1, "sec": 1, "giay": 1}
 _TIKTOK_ID = re.compile(r"/(?:video|photo|analytics)/(\d{8,})")
 _MAX_ROWS = 2000
+# The columns' room, as the API accepts them: a number beyond it is unreadable, not an error
+_MAX_COUNT = 10**15
+_MAX_PERCENT = 100.0
+_MAX_SECONDS = 36000.0
+_MAX_GMV = 10**13
 
 
 def _ascii(text: str) -> str:
@@ -201,6 +206,14 @@ def _columns(labels: list[str]) -> tuple[dict[int, str], dict[str, str], list[st
     return columns, matched, ignored
 
 
+def _fits(name: str, value: float) -> bool:
+    if name in COUNTS:
+        return value <= _MAX_COUNT
+    if name in PERCENTS:
+        return value <= _MAX_PERCENT
+    return value <= (_MAX_SECONDS if name == "avg_watch_seconds" else _MAX_GMV)
+
+
 def _row(columns: dict[int, str], cells: list[str]) -> dict[str, Any]:
     row: dict[str, Any] = {"post_url": None, "video_id": None, "metrics": {}}
     for index, target in columns.items():
@@ -209,7 +222,7 @@ def _row(columns: dict[int, str], cells: list[str]) -> dict[str, Any]:
             row["post_url"] = cell or None
         elif target == "video_id":
             row["video_id"] = re.sub(r"\D", "", cell) or None
-        elif (value := parse_value(target, cell)) is not None:
+        elif (value := parse_value(target, cell)) is not None and _fits(target, value):
             row["metrics"][target] = value
     if row["video_id"] is None and row["post_url"]:
         row["video_id"] = tiktok_video_id(row["post_url"])
@@ -223,9 +236,12 @@ def read_export(text: str) -> Reading:
         dialect: Any = csv.Sniffer().sniff(text[:4096], delimiters=",;\t")
     except csv.Error:
         dialect = csv.excel
-    lines = [
-        line for line in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in line)
-    ]
+    try:
+        lines = [
+            line for line in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in line)
+        ]
+    except csv.Error as error:
+        raise ValueError(f"This is not a CSV file this tool can read: {error}") from error
     if not lines:
         return Reading()
     columns, matched, ignored = _columns(lines[0])

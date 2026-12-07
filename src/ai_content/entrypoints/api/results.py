@@ -27,6 +27,7 @@ from .dependencies import (
     get_creative_knowledge_service,
     get_result_service,
 )
+from .uploads import Clipped200, Clipped300
 
 router = APIRouter(prefix="/api/v1/results", tags=["results"])
 
@@ -102,7 +103,7 @@ class PageCapture(BaseModel):
     """Label and value pairs read from one post's analytics page by the extension."""
 
     page_url: str = Field(pattern=_URL, max_length=2000)
-    pairs: list[tuple[str, str]] = Field(max_length=300)
+    pairs: list[tuple[Clipped200, Clipped300]] = Field(max_length=300)
     captured_at: AwareDatetime | None = None
 
 

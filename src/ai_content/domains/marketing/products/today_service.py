@@ -18,6 +18,7 @@ from .reminders import due_reminders, notification_id
 from .result_repository import PostgresResultRepository
 from .results import VARIANT_RULE, ResultService, check_account, variant_fits
 from .sample_repository import PostgresSampleRepository
+from .samples import vietnam_today
 from .silent import SILENT_VARIANT
 from .today import (
     CLOSE,
@@ -57,7 +58,7 @@ class TodayService:
         originality: PostgresOriginalityRepository,
         media: MediaStore,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
-        today: Callable[[], date] = date.today,
+        today: Callable[[], date] = vietnam_today,
         captures: PostgresCaptureRepository | None = None,
         notifications: NotificationRepository | None = None,
     ) -> None:

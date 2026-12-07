@@ -8,7 +8,7 @@ used). Missing a posting deadline lowers the chance of getting the next sample.
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, timezone
 from typing import Any, Literal
 from uuid import uuid4
 
@@ -21,6 +21,15 @@ from .sample_repository import CHANGEABLE, PostgresSampleRepository
 # has 14 days from delivery to post. The date stays editable on every sample.
 DEFAULT_POST_DAYS = 14
 DUE_SOON_DAYS = 3
+
+# Dates the user types (a sample's deadline) are Vietnam dates, and the server clock is often UTC
+VIETNAM = timezone(timedelta(hours=7))
+
+
+def vietnam_today(now: datetime | None = None) -> date:
+    """Today's date in Vietnam (UTC+7, no daylight saving)."""
+    return (now or datetime.now(UTC)).astimezone(VIETNAM).date()
+
 
 Deadline = Literal["due_soon", "overdue"]
 _TITLES = {
@@ -62,7 +71,7 @@ class SampleService:
         repository: PostgresSampleRepository,
         notifications: NotificationRepository,
         media: MediaStore,
-        today: Callable[[], date] = date.today,
+        today: Callable[[], date] = vietnam_today,
     ) -> None:
         self._repository = repository
         self._notifications = notifications
