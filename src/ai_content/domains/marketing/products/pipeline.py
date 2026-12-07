@@ -41,6 +41,8 @@ async def run_pipeline(
     poll_seconds: float = CLIP_POLL_SECONDS,
     until: str = "video",
     persona_id: str | None = None,
+    video_format: str = "review",
+    hook_type: str = "",
 ) -> None:
     """Brief, references, keyframes, clips, voice-over, video and post text, resuming what exists.
 
@@ -55,7 +57,9 @@ async def run_pipeline(
     if record is None:
         report("Writing storyboard brief")
         persona_id, photos = await service.brief_persona(media_root, persona_id)
-        record = await service.create_brief(product_id, idea, video_seconds, photos, persona_id)
+        record = await service.create_brief(
+            product_id, idea, video_seconds, photos, persona_id, video_format, hook_type
+        )
         if record is None:
             raise PipelineStopped("Product not captured")
     chosen = record["brief"].get("shot_references") or []

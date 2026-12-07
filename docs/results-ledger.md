@@ -23,6 +23,7 @@ thắng trên **chính tài khoản của bạn**. Trang: **Results** trong dash
 | Link bài, thời điểm đăng | Link là duy nhất; với TikTok, mã video trong link được giữ để khớp CSV và extension |
 | Hook | Câu mở đầu. Bỏ trống với biến thể hook: lấy từ hook đã lưu trong studio |
 | Góc bán hàng | Bỏ trống: lấy `selling_angle` từ kịch bản của dự án |
+| Kiểu video, kiểu hook | Bỏ trống: lấy `format` và `hook_type` từ kịch bản của dự án (xem `docs/video-ads-pipeline.md`) |
 | Nhạc | Có nhạc, không nhạc, hoặc không ghi |
 | Từ khóa tìm kiếm | Tùy chọn, chữ tự do |
 | Độ dài | Giây, tùy chọn |
@@ -55,8 +56,8 @@ theo dõi mới, đơn hàng, GMV. Tất cả đều không bắt buộc. Không
   so ở cùng độ tuổi, nên hãy đo mỗi bài vào khoảng 1 ngày sau khi đăng.
 - **Tỷ số** của một bài = lượt xem đó chia cho mức thường. Trên 1 là tốt hơn thường lệ. Mức thường dựa
   trên ít hơn 5 bài được đánh dấu là chưa đáng tin.
-- **Điều gì thắng**: nhóm các bài theo từng thuộc tính (dạng bài, hook, góc bán hàng, nhạc, từ khóa, độ
-  dài, nền tảng), mỗi giá trị có số bài và trung vị tỷ số, xếp từ cao xuống. Nhóm có dưới 5 bài được gắn
+- **Điều gì thắng**: nhóm các bài theo từng thuộc tính (dạng bài, kiểu video, kiểu hook, hook, góc bán
+  hàng, nhạc, từ khóa, độ dài, nền tảng), mỗi giá trị có số bài và trung vị tỷ số, xếp từ cao xuống. Nhóm có dưới 5 bài được gắn
   "few": chưa đủ để kết luận.
 - **Cần làm mới**: một bài **từ 3 ngày tuổi** có tỷ số dưới 0,5, hoặc có lượt xem mỗi ngày giảm liên tục
   ba lần đo liền (lượt xem mỗi ngày tính giữa hai lần đo, bắt đầu từ 0 lúc đăng). Lượt xem giảm dần là

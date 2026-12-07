@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
-from typing import Any, Protocol
+from typing import Any, Literal, Protocol
 
 import httpx
 from baml_py import Image as BamlImage
@@ -26,6 +26,24 @@ _MAX_PRODUCT_PHOTOS = 3
 _PHOTO_EDGE = 512
 # A brief of 6 shots takes 2 to 4 minutes to write; a call that stays silent longer is an error.
 _CALL_SECONDS = 360
+VideoFormat = Literal["review", "hands_on", "tutorial", "unboxing", "before_after"]
+HookType = Literal["shock", "story", "bold_claim", "question", "pain_point"]
+# How the story is told. On TikTok Shop, hands using the product and step-by-step tutorials get
+# far more views than plain product close-ups (docs/video-ads-pipeline.md).
+VIDEO_FORMATS = {
+    "review": "Personal review",
+    "hands_on": "Hands using the product",
+    "tutorial": "Step-by-step tutorial",
+    "unboxing": "Unboxing",
+    "before_after": "Before and after",
+}
+HOOK_TYPES = {
+    "shock": "Shock",
+    "story": "Story",
+    "bold_claim": "Bold claim",
+    "question": "Question",
+    "pain_point": "Pain point",
+}
 
 
 class BriefGenerationError(RuntimeError):
@@ -55,6 +73,10 @@ class _BamlBriefClient(Protocol):
         person_images: list[BamlImage],
         rules: str,
         earlier_videos: str,
+        video_format: str,
+        hook_type: str,
+        series_part: int,
+        earlier_parts: str,
     ) -> baml_types.ContentBrief: ...
 
 
@@ -153,12 +175,17 @@ class ContentBriefWriter:
         person_photos: list[bytes] | None = None,
         rules: str = "",
         earlier: str = "",
+        video_format: str = "review",
+        hook_type: str = "",
+        series_part: int = 0,
+        earlier_parts: str = "",
     ) -> dict[str, Any]:
         """Return the brief as a dict.
 
         The model sees the first product photos and picks the ones the image model will use (reported
         as urls). Reference photos are matched to the shots afterwards. With person photos the
-        storyboard follows that person; without them it shows no person.
+        storyboard follows that person; without them it shows no person. An empty hook_type lets
+        the model choose; series_part 0 means the video is not part of a series.
         """
         semaphore = asyncio.Semaphore(_CONCURRENCY)
         owned = http is None
@@ -194,16 +221,30 @@ class ContentBriefWriter:
             [_small_image(photo) for photo in person_photos or []],
             rules,
             earlier,
+            video_format,
+            hook_type,
+            series_part,
+            earlier_parts,
         )
         try:
             draft = await self._draft(arguments)
         except (BamlError, TimeoutError) as error:
             raise BriefGenerationError(str(error) or "The model did not answer in time") from error
         brief = draft.model_dump()
-        if len(brief["shots"]) != shot_count:  # every shot is a 15 second clip: the length is the user's
+        if (
+            len(brief["shots"]) != shot_count
+        ):  # every shot is a 15 second clip: the length is the user's
             raise BriefGenerationError(
                 f"The model wrote {len(brief['shots'])} shot(s) instead of {shot_count}"
             )
+        problem = str(brief.pop("format_problem", "") or "").strip()
+        if video_format == "before_after" and problem:
+            raise BriefUnavailable(
+                f"This product has no visible before and after to show ({problem}). "
+                "Choose another format."
+            )
+        brief["format"] = video_format
+        brief["hook_type"] = hook_type or brief.get("hook_type") or ""
         numbers = dict.fromkeys(brief.pop("product_photo_numbers"))
         chosen = [photos[number - 1][0] for number in numbers if 1 <= number <= len(photos)]
         brief["product_photo_urls"] = chosen or [url for url, _ in photos]

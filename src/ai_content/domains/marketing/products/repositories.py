@@ -18,6 +18,7 @@ from ai_content.platform.database.schema import (
     product_keyframes,
     product_pipeline_runs,
     product_selections,
+    product_series,
     reference_images,
     reference_profiles,
     reference_searches,
@@ -106,6 +107,16 @@ class ProductRepository(Protocol):
     async def delete_product(self, product_id: str) -> bool: ...
 
     async def clear_work(self, product_id: str) -> None: ...
+
+    async def projects_of(self, product_id: str) -> list[str]: ...
+
+    async def get_series(self, product_id: str) -> dict[str, Any] | None: ...
+
+    async def save_series(
+        self, product_id: str, playlist_name: str, project_order: list[str]
+    ) -> None: ...
+
+    async def delete_series(self, product_id: str) -> bool: ...
 
     async def save_run(self, product_id: str, status: str, message: str) -> None: ...
 
@@ -566,9 +577,8 @@ class PostgresProductRepository:
                 )
                 .values(deleted=True)
             )
-            await connection.execute(
-                delete(product_selections).where(product_selections.c.product_id == product_id)
-            )
+            for owned in (product_selections, product_series):
+                await connection.execute(delete(owned).where(owned.c.product_id == product_id))
             for table in (
                 product_briefs,
                 product_keyframes,
@@ -591,6 +601,47 @@ class PostgresProductRepository:
         async with self._engine.begin() as connection:
             for table in (product_briefs, product_keyframes, product_clips, product_pipeline_runs):
                 await connection.execute(delete(table).where(table.c.product_id == product_id))
+
+    async def projects_of(self, product_id: str) -> list[str]:
+        """The projects (videos) of a product that have a brief, oldest first."""
+        statement = (
+            select(product_briefs.c.product_id)
+            .where(
+                or_(
+                    product_briefs.c.product_id == product_id,
+                    product_briefs.c.product_id.like(f"{product_id}{SEPARATOR}%"),
+                )
+            )
+            .order_by(product_briefs.c.created_at, product_briefs.c.product_id)
+        )
+        async with self._engine.connect() as connection:
+            return list((await connection.execute(statement)).scalars())
+
+    async def get_series(self, product_id: str) -> dict[str, Any] | None:
+        statement = select(product_series.c.playlist_name, product_series.c.project_order).where(
+            product_series.c.product_id == product_id
+        )
+        async with self._engine.connect() as connection:
+            row = (await connection.execute(statement)).one_or_none()
+        return {"playlist_name": row[0], "project_order": list(row[1])} if row else None
+
+    async def save_series(
+        self, product_id: str, playlist_name: str, project_order: list[str]
+    ) -> None:
+        values = {"playlist_name": playlist_name, "project_order": project_order}
+        statement = insert(product_series).values(product_id=product_id, **values)
+        statement = statement.on_conflict_do_update(
+            index_elements=["product_id"], set_={**values, "updated_at": func.now()}
+        )
+        async with self._engine.begin() as connection:
+            await connection.execute(statement)
+
+    async def delete_series(self, product_id: str) -> bool:
+        async with self._engine.begin() as connection:
+            result = await connection.execute(
+                delete(product_series).where(product_series.c.product_id == product_id)
+            )
+        return bool(result.rowcount)
 
     async def save_run(self, product_id: str, status: str, message: str) -> None:
         statement = insert(product_pipeline_runs).values(

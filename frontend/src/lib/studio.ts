@@ -1,4 +1,14 @@
-import type { BriefRecord, Keyframe, PipelineRun } from "../types/studio";
+import type { BriefRecord, HookType, Keyframe, PipelineRun, VideoFormat } from "../types/studio";
+
+/** How the story is told; hands using the product and tutorials get the most views on TikTok Shop. */
+export const VIDEO_FORMATS: Record<VideoFormat, { label: string; note: string }> = {
+  review: { label: "Personal review", note: "One shopper tries it and says honestly what they see." },
+  hands_on: { label: "Hands using the product", note: "Close-ups of hands using the product, step after step." },
+  tutorial: { label: "Step-by-step tutorial", note: "Each scene is one numbered step of real use." },
+  unboxing: { label: "Unboxing", note: "Opening the box, every item in it, then the first use." },
+  before_after: { label: "Before and after", note: "Only for a product with a result you can see. Otherwise the AI refuses and you pick another format." },
+};
+export const HOOK_TYPES: Record<HookType, string> = { shock: "Shock", story: "Story", bold_claim: "Bold claim", question: "Question", pain_point: "Pain point" };
 
 export type StepId = "idea" | "images";
 export const STEPS: { id: StepId; label: string }[] = [

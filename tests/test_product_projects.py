@@ -20,7 +20,7 @@ async def test_a_new_video_is_told_the_earlier_ones_and_a_product_keeps_all_of_t
 
     class _Writer:
         async def write(
-            self, product, user_idea, shot_count=1, person_photos=None, rules="", earlier=""
+            self, product, user_idea, shot_count=1, person_photos=None, rules="", earlier="", **_angle
         ):
             seen.append(earlier)
             return {

@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { ErrorNote, Spinner } from "../../components/ui";
 import { useLightbox } from "../../hooks/useLightbox";
 import { API, useClips, useStartPipeline } from "../../hooks/useStudio";
-import { checkNote, friendlyStep, imagesApproved, isUnchecked, runStopped } from "../../lib/studio";
+import { checkNote, friendlyStep, HOOK_TYPES, imagesApproved, isUnchecked, runStopped, VIDEO_FORMATS } from "../../lib/studio";
 import { pilotApi } from "../../services/pilotApi";
 import { postJson, putJson } from "../../services/http";
 import type { BriefRecord, Keyframe, PipelineRun } from "../../types/studio";
@@ -61,6 +61,8 @@ export function ImagesStep({ productId, record, frames, run, hasVideo = false, m
   const rules = useQuery({ queryKey: ["creative-knowledge"], queryFn: ({ signal }) => pilotApi.creativeKnowledge(undefined, signal) });
   const imageRules = (rules.data?.items ?? []).filter((item) => item.status === "approved" && item.scope.asset_type === "keyframe");
   const all = imagesApproved(record, frames);
+  const { format, hook_type: hook, series_part: part } = record.brief;
+  const kind = [format && `Format: ${VIDEO_FORMATS[format].label}`, hook && `Hook: ${HOOK_TYPES[hook]}`, part && `Phần ${part} of a series`].filter(Boolean).join(" · ");
   const locked = making || makingVideo;
 
   if (frames.length === 0) {
@@ -83,7 +85,7 @@ export function ImagesStep({ productId, record, frames, run, hasVideo = false, m
 
   return (
     <>
-      <header className="page-head"><div><h1>Look at each scene and approve</h1><p>Approve the scenes you like. If one is not right, tell the AI what is wrong. It fixes the scene and avoids that mistake next time.</p></div></header>
+      <header className="page-head"><div><h1>Look at each scene and approve</h1><p>Approve the scenes you like. If one is not right, tell the AI what is wrong. It fixes the scene and avoids that mistake next time.</p>{kind && <p className="muted small">{kind}</p>}</div></header>
       <div className="studio-cols">
         <div className="studio-main">
           {!masterApproved && byShot.has(0) && <div className="notice"><div>Approve scene 1 first. The other scenes are made to match it.</div></div>}

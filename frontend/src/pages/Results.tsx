@@ -5,8 +5,10 @@ import { Empty, ErrorNote, PageHead, Skeleton } from "../components/ui";
 import { DUB_API } from "../hooks/useDub";
 import { useResultActions, useLedger } from "../hooks/useResults";
 import { API, useBriefs } from "../hooks/useStudio";
+import { HOOK_TYPES, VIDEO_FORMATS } from "../lib/studio";
 import { getJson } from "../services/http";
 import type { DubRecord } from "../types/dub";
+import type { HookType, VideoFormat } from "../types/studio";
 import type { ImportReport, Ledger, Metrics, Platform, Post, SourceKind } from "../types/results";
 
 const KINDS: [SourceKind, string][] = [["video", "Product video"], ["hook", "Hook variant"], ["carousel", "Photo post"], ["reply", "Reply video"], ["dub", "Dubbed video"]];
@@ -21,7 +23,7 @@ const nowLocal = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60
 const toIso = (local: string) => new Date(local).toISOString();
 const number = (value: number | null) => (value === null ? "–" : value.toLocaleString("en-US"));
 
-const EMPTY_POST = { source_kind: "video" as SourceKind, source_id: "", variant_id: "", platform: "tiktok" as Platform, post_url: "", posted_at: nowLocal(), hook_text: "", selling_angle: "", music: "", search_keyword: "", duration_seconds: "" };
+const EMPTY_POST = { source_kind: "video" as SourceKind, source_id: "", variant_id: "", platform: "tiktok" as Platform, post_url: "", posted_at: nowLocal(), hook_text: "", selling_angle: "", music: "", search_keyword: "", duration_seconds: "", video_format: "", hook_type: "" };
 
 export function ResultsPage() {
   const ledger = useLedger();
@@ -107,6 +109,10 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
   const sources = form.source_kind === "dub"
     ? (dubs.data ?? []).map((dub) => [dub.dub_id, dub.title || dub.dub_id])
     : (briefs.data ?? []).map((record) => [record.product_id, `${record.brief.title || record.product_id} (${record.product_id})`]);
+  // what the server fills in when the field is left empty
+  const brief = form.source_kind === "dub" ? undefined : briefs.data?.find((record) => record.product_id === form.source_id)?.brief;
+  const briefFormat = brief?.format && form.source_kind !== "carousel" ? VIDEO_FORMATS[brief.format].label : "";
+  const briefHook = brief?.hook_type && form.source_kind === "video" ? HOOK_TYPES[brief.hook_type] : "";
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -123,6 +129,8 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
         ...(form.music && { music: form.music === "yes" }),
         ...(form.search_keyword.trim() && { search_keyword: form.search_keyword.trim() }),
         ...(form.duration_seconds && { duration_seconds: Number(form.duration_seconds) }),
+        ...(form.video_format && { video_format: form.video_format as VideoFormat }),
+        ...(form.hook_type && { hook_type: form.hook_type as HookType }),
       },
       { onSuccess: () => setForm({ ...EMPTY_POST, posted_at: nowLocal() }) },
     );
@@ -178,6 +186,20 @@ function AddPost({ add }: { add: ReturnType<typeof useResultActions>["add"] }) {
         </label>
         <label className="field" style={{ flex: "1 1 160px" }}>Search keyword<input className="input" type="text" maxLength={100} value={form.search_keyword} onChange={set("search_keyword")} /></label>
         <label className="field" style={{ width: 110 }}>Length (s)<input className="input" type="number" min={1} max={3600} value={form.duration_seconds} onChange={set("duration_seconds")} /></label>
+        <label className="field">
+          Video format
+          <select className="input" value={form.video_format} onChange={set("video_format")}>
+            <option value="">{briefFormat ? `From the script: ${briefFormat}` : "Not noted"}</option>
+            {Object.entries(VIDEO_FORMATS).map(([value, { label }]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
+        <label className="field">
+          Hook type
+          <select className="input" value={form.hook_type} onChange={set("hook_type")}>
+            <option value="">{briefHook ? `From the script: ${briefHook}` : "Not noted"}</option>
+            {Object.entries(HOOK_TYPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </label>
         <button className="btn btn-primary" type="submit" disabled={add.isPending || !form.source_id || (Boolean(variantPath) && !form.variant_id)}><Plus size={16} aria-hidden="true" />Add post</button>
       </div>
     </form>
@@ -271,6 +293,8 @@ function PostCard({ post, busy, onMeasure, onForget, onRemove }: {
         {post.selling_angle && <span className="muted">{`Angle: ${post.selling_angle}`}</span>}
         {post.music !== null && <span className="muted">{post.music ? "With music" : "No music"}</span>}
         {post.search_keyword && <span className="muted">{`Keyword: ${post.search_keyword}`}</span>}
+        {post.video_format && <span className="muted">{`Format: ${VIDEO_FORMATS[post.video_format].label}`}</span>}
+        {post.hook_type && <span className="muted">{`Hook type: ${HOOK_TYPES[post.hook_type]}`}</span>}
       </div>
       {post.snapshots.length > 0 && (
         <div style={{ overflowX: "auto" }}>

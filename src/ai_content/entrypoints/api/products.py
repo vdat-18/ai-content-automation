@@ -20,7 +20,12 @@ from ai_content.domains.marketing.creative_knowledge.models import (
     KnowledgeStatus,
 )
 from ai_content.domains.marketing.creative_knowledge.service import CreativeKnowledgeService
-from ai_content.domains.marketing.products.briefing import BriefGenerationError, BriefUnavailable
+from ai_content.domains.marketing.products.briefing import (
+    BriefGenerationError,
+    BriefUnavailable,
+    HookType,
+    VideoFormat,
+)
 from ai_content.domains.marketing.products.clips import StitchUnavailable
 from ai_content.domains.marketing.products.knowledge import propose_feedback
 from ai_content.domains.marketing.products.originality import (
@@ -352,6 +357,8 @@ class BriefRequest(BaseModel):
     idea: str = ""
     video_seconds: Literal[15, 30, 45, 60, 75, 90] = 15
     persona_id: str | None = None  # the default person when empty
+    video_format: VideoFormat = "review"
+    hook_type: HookType | None = None  # the model chooses when empty
 
 
 class BriefUpdate(BaseModel):
@@ -387,7 +394,13 @@ async def create_brief(
     try:
         persona_id, photos = await service.brief_persona(_media_root(), body.persona_id)
         record = await service.create_brief(
-            product_id, body.idea, body.video_seconds, photos, persona_id
+            product_id,
+            body.idea,
+            body.video_seconds,
+            photos,
+            persona_id,
+            body.video_format,
+            body.hook_type or "",
         )
     except BriefUnavailable as error:
         raise HTTPException(status_code=409, detail=str(error)) from error
@@ -435,6 +448,54 @@ async def start_over(
     return {"deleted": True}
 
 
+class SeriesRequest(BaseModel):
+    """A field left out keeps its value; a new series gets a playlist named after the product."""
+
+    playlist_name: str | None = Field(default=None, max_length=100)
+    project_order: list[Annotated[str, StringConstraints(pattern=r"^[\w-]{1,64}$")]] | None = Field(
+        default=None, max_length=200
+    )
+
+
+@router.get("/{product_id}/series")
+async def get_series(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Whether the product's videos are a numbered series (Phần 1, 2, 3...) and its parts."""
+    series = await service.series(product_id)
+    if series is None:
+        raise HTTPException(status_code=404, detail="Product not captured")
+    return series
+
+
+@router.put("/{product_id}/series")
+async def set_series(
+    product_id: str,
+    body: SeriesRequest,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, Any]:
+    """Make the product's videos a series, rename its playlist or reorder its parts."""
+    try:
+        series = await service.set_series(
+            product_id, (body.playlist_name or "").strip() or None, body.project_order
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    if series is None:
+        raise HTTPException(status_code=404, detail="Product not captured")
+    return series
+
+
+@router.delete("/{product_id}/series")
+async def stop_series(
+    product_id: str,
+    service: ProductCatalogService = Depends(get_product_catalog_service),
+) -> dict[str, bool]:
+    """The videos stay; they are no longer numbered parts."""
+    return {"deleted": await service.stop_series(product_id)}
+
+
 @router.post("/{product_id}/select")
 async def select_product(
     product_id: str,
@@ -458,6 +519,8 @@ class PipelineRequest(BaseModel):
     video_seconds: Literal[15, 30, 45, 60, 75, 90] = 60
     until: Literal["script", "images", "video"] = "video"
     persona_id: str | None = None  # the default person when empty
+    video_format: VideoFormat = "review"
+    hook_type: HookType | None = None  # the model chooses when empty
 
 
 _DONE_TITLES = {
@@ -522,6 +585,8 @@ async def _run_pipeline(
                 report=report,
                 until=body.until,
                 persona_id=body.persona_id,
+                video_format=body.video_format,
+                hook_type=body.hook_type or "",
             )
     except (PipelineStopped, *EXPECTED_STOPS) as error:
         logger.warning("Pipeline {} stopped: {}", product_id, str(error)[:500])

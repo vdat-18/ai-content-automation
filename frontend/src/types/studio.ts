@@ -1,3 +1,8 @@
+export type VideoFormat = "review" | "hands_on" | "tutorial" | "unboxing" | "before_after";
+export type HookType = "shock" | "story" | "bold_claim" | "question" | "pain_point";
+export type SeriesPart = { project_id: string; part: number; title: string; selling_angle: string; format: VideoFormat | ""; hook_type: HookType | "" };
+/** A product whose videos are numbered parts: Phần 1, 2, 3... */
+export type Series = { product_id: string; enabled: boolean; playlist_name: string; parts: SeriesPart[] };
 export type Shot = {
   role: string;
   description: string;
@@ -29,6 +34,9 @@ export type PostPackage = {
   facebook?: { caption: string };
   youtube?: { title: string; description: string };
   cross_post_checklist?: string[];
+  // only for a part of a numbered series
+  series_part?: number;
+  playlist?: string;
 };
 export type Brief = {
   title: string;
@@ -37,6 +45,10 @@ export type Brief = {
   post_package?: PostPackage;
   with_person?: boolean;
   shot_references?: (string | null)[];
+  // written since video formats were added; an older brief has none of these
+  format?: VideoFormat;
+  hook_type?: HookType | "";
+  series_part?: number;
 };
 export type BriefRecord = { product_id: string; user_idea: string; brief: Brief; status: "draft" | "approved" };
 export type Keyframe = { shot_index: number; status: "ready" | "approved" | "rejected" | "failed"; attempts: number; error: string | null; qa_problem: string };

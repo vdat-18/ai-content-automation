@@ -309,7 +309,7 @@ class ContentBriefAst:
     def __init__(self, tb: type_builder.TypeBuilder):
         _tb = tb._tb # type: ignore (we know how to use this private attribute)
         self._bldr = _tb.class_("ContentBrief")
-        self._properties: typing.Set[str] = set([  "title",  "script",  "product_photo_numbers",  "scene",  "product_placement",  "product_variant",  "product_size",  "selling_angle",  "target_audience",  "search_keyword",  "style",  "colors",  "skin_sensitive",  "shots",  ])
+        self._properties: typing.Set[str] = set([  "title",  "script",  "product_photo_numbers",  "scene",  "product_placement",  "product_variant",  "product_size",  "selling_angle",  "target_audience",  "search_keyword",  "style",  "colors",  "skin_sensitive",  "hook_type",  "format_problem",  "shots",  ])
         self._props = ContentBriefProperties(self._bldr, self._properties)
 
     def type(self) -> baml_py.FieldType:
@@ -388,6 +388,14 @@ class ContentBriefProperties:
     @property
     def skin_sensitive(self) -> type_builder.ClassPropertyViewer:
         return type_builder.ClassPropertyViewer(self.__bldr.property("skin_sensitive"))
+    
+    @property
+    def hook_type(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("hook_type"))
+    
+    @property
+    def format_problem(self) -> type_builder.ClassPropertyViewer:
+        return type_builder.ClassPropertyViewer(self.__bldr.property("format_problem"))
     
     @property
     def shots(self) -> type_builder.ClassPropertyViewer:

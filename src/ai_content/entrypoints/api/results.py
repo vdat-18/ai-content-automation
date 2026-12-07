@@ -7,6 +7,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import AwareDatetime, BaseModel, Field
 
+from ai_content.domains.marketing.products.briefing import HookType, VideoFormat
 from ai_content.domains.marketing.products.results import (
     EARLY_EXIT_COMPLETION,
     FEW_POSTS,
@@ -59,6 +60,8 @@ class PostChanges(BaseModel):
     music: bool | None = None
     search_keyword: str | None = Field(default=None, max_length=100)
     duration_seconds: int | None = Field(default=None, ge=1, le=3600)
+    video_format: VideoFormat | None = None
+    hook_type: HookType | None = None
 
 
 class NewPost(PostChanges):
@@ -84,7 +87,16 @@ class PageCapture(BaseModel):
 
 
 # Columns that may not be emptied once set
-_REQUIRED = ("platform", "post_url", "posted_at", "hook_text", "selling_angle", "search_keyword")
+_REQUIRED = (
+    "platform",
+    "post_url",
+    "posted_at",
+    "hook_text",
+    "selling_angle",
+    "search_keyword",
+    "video_format",
+    "hook_type",
+)
 
 
 @router.get("")

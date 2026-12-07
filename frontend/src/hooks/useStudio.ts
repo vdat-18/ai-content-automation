@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { runBusy } from "../lib/studio";
+import { productOf, runBusy } from "../lib/studio";
 import { ApiError, getJson, postJson } from "../services/http";
-import type { BriefRecord, Clip, Keyframe, OutputItem, Persona, PipelineRun, Product, RunEvent, VideoInfo } from "../types/studio";
+import type { BriefRecord, Clip, HookType, Keyframe, OutputItem, Persona, PipelineRun, Product, RunEvent, Series, VideoFormat, VideoInfo } from "../types/studio";
 
 export const API = "/api/v1/products";
 
@@ -60,6 +60,10 @@ export const useClips = (productId: string, enabled = true) =>
 export const useVideoInfo = (productId: string) =>
   useQuery({ queryKey: ["video-info", productId], queryFn: ({ signal }) => getJson<VideoInfo>(`${API}/${productId}/video-info`, signal) });
 
+/** Whether a product's videos are a numbered series; any project id of the product works. */
+export const useSeries = (projectId: string) =>
+  useQuery({ queryKey: ["series", productOf(projectId)], queryFn: ({ signal }) => getJson<Series>(`${API}/${projectId}/series`, signal) });
+
 export const usePeople = () =>
   useQuery({ queryKey: ["persona"], queryFn: ({ signal }) => getJson<Persona[]>(`${API}/persona`, signal) });
 
@@ -74,7 +78,7 @@ export const useEvents = (productId: string, running: boolean) =>
 export function useStartPipeline(productId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (body: { until: "script" | "images" | "video"; idea?: string; video_seconds?: number; persona_id?: string }) =>
+    mutationFn: (body: { until: "script" | "images" | "video"; idea?: string; video_seconds?: number; persona_id?: string; video_format?: VideoFormat; hook_type?: HookType | null }) =>
       postJson<PipelineRun>(`${API}/${productId}/pipeline`, {
         idea: "",
         video_seconds: 30,

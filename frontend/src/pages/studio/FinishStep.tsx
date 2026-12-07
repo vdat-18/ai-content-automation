@@ -137,6 +137,7 @@ export function FinishStep({ productId, record, hasVideo }: { productId: string;
                 {copyBox("keyword", "Search phrase shoppers type in TikTok search", pack.search_keyword)}
                 {copyBox("cover", "Cover text", pack.cover_text)}
                 {copyBox("pin", "Comment to pin", pack.pinned_comment)}
+                {copyBox("playlist", `TikTok playlist: add this video (Phần ${pack.series_part}) to it`, pack.playlist)}
                 {(pack.search_problems ?? []).length > 0 && (
                   <div className="notice notice-warn">{`Search phrase: ${(pack.search_problems ?? []).join("; ")}.`}</div>
                 )}

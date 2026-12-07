@@ -38,7 +38,7 @@ class _FakeService:
     async def brief_persona(self, media_root, persona_id=None):
         return "p1", [b"face"]
 
-    async def create_brief(self, product_id, idea, video_seconds, person_photos, persona_id):
+    async def create_brief(self, product_id, idea, video_seconds, person_photos, persona_id, video_format="review", hook_type=""):
         self.calls.append(f"create_brief:{video_seconds}:{len(person_photos)}")
         self.has_brief = True
         self.matched = False

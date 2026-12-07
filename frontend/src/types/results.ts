@@ -1,3 +1,5 @@
+import type { HookType, VideoFormat } from "./studio";
+
 export type Platform = "tiktok" | "facebook" | "instagram" | "youtube";
 export type SourceKind = "video" | "hook" | "carousel" | "reply" | "dub";
 
@@ -33,6 +35,9 @@ export interface PostAttributes {
   music: boolean | null;
   search_keyword: string;
   duration_seconds: number | null;
+  /** from the brief when left empty; "" when unknown */
+  video_format: VideoFormat | "";
+  hook_type: HookType | "";
 }
 
 export interface Post extends PostAttributes {
