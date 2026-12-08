@@ -81,7 +81,8 @@ export type MusicTrack = { title: string; source?: string; licence?: string; url
 export type VideoInfo = { exists: boolean; voiceover: boolean; voice_id: string; music_track?: MusicTrack | null };
 export type RunEvent = { id: number; at: string; step: string; shot_index: number | null; status: string; message: string };
 export type Persona = { id: string; name: string; photos: number; attempts: number; default: boolean };
-// How much a finished output repeats the user's other outputs; the texts are Vietnamese
+// How much a finished output repeats the user's other outputs; the texts are Vietnamese (the
+// checklist) and `en` holds the same in English (the screen)
 export type Originality = {
   level: "different" | "near" | "duplicate";
   verdict: string;
@@ -91,6 +92,7 @@ export type Originality = {
   fixes: string[];
   hook_note: string;
   compared: number;
+  en?: { verdict: string; reasons: string[]; fixes: string[]; hook_note: string };
 };
 // The "Ready to post?" checks of one output; fix_step is the studio step that fixes a check
 export type PreflightCheck = {

@@ -13,6 +13,7 @@ from tests.pgstore import dub_repository, product_repository, runtime_container
 from ai_content.domains.marketing.products.dubs import DubService
 from ai_content.domains.marketing.products.preflight import (
     Context,
+    _originality,
     checklist_line,
     dub_checks,
     product_checks,
@@ -161,6 +162,20 @@ def test_the_originality_verdict_sets_the_status() -> None:
     assert _status(_context(originality=near))["originality"] == "warn"
     assert _status(_context(originality=duplicate))["originality"] == "fail"
     assert _status(_context(originality=None))["originality"] == "warn"
+
+
+def test_the_screen_shows_the_english_verdict_of_the_originality_check() -> None:
+    near = {
+        "level": "near",
+        "verdict": "Gần giống video X (70%)",
+        "fixes": ["Đổi câu mở đầu"],
+        "en": {"verdict": "Close to video X (70%)", "fixes": ["Change the opening line"]},
+    }
+    check = _originality(near)
+    assert (check["reason"], check["fix_where"]) == (
+        "Close to video X (70%)",
+        "Change the opening line",
+    )
 
 
 def test_a_series_needs_its_playlist() -> None:

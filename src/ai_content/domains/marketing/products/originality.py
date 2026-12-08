@@ -51,6 +51,15 @@ _DONT_POST_BOTH = (
 )
 
 
+_HOOK_NOTE_EN = (
+    "The hook versions share clips with the main video: do not post them all on one account in a "
+    "short time, or make each one differ in the opening scene, the voice-over and the on-screen text."
+)
+_DONT_POST_BOTH_EN = (
+    "If you keep both: do not post both on the same account close together (same day, same week)."
+)
+
+
 class OriginalityUnavailable(RuntimeError):
     """The fingerprint of an output could not be taken (no ffmpeg, or a file it cannot read)."""
 
@@ -205,6 +214,62 @@ def display_name(fingerprint: dict[str, Any]) -> str:
     }[fingerprint["kind"]]
 
 
+def _display_name_en(fingerprint: dict[str, Any]) -> str:
+    title = fingerprint["title"] or fingerprint["group_id"]
+    number = fingerprint["output_id"].rpartition("_")[2]
+    return {
+        "video": f"video “{title}”",
+        "hook": f"hook version {number} of “{title}”",
+        "reply": f"reply video {number} of “{title}”",
+        "silent": f"silent version of “{title}”",
+        "photos": f"photo post “{title}”",
+        "dub": f"dubbed video “{title}”",
+        "live": f"LIVE clip {number} of “{title}”",
+    }[fingerprint["kind"]]
+
+
+def _reasons_en(target: dict[str, Any], parts: dict[str, Any]) -> list[str]:
+    reasons = []
+    if parts["clips"]:
+        used = len(target["clips"])
+        reused = round(parts["clips"] * used)
+        reasons.append(f"Reuses {reused}/{used} identical scenes (clips, images or source videos).")
+    if parts["visual"] >= SHOWN:
+        reasons.append(
+            f"The picture is {round(parts['visual'] * 100)}% the same (compared per second)."
+        )
+    if parts["voice"] >= SHOWN:
+        what = "The text on the slides" if target["kind"] == "photos" else "The voice-over"
+        reasons.append(f"{what} is {round(parts['voice'] * 100)}% the same.")
+    if parts["same_hook"]:
+        reasons.append("Same opening line on screen.")
+    return reasons
+
+
+def _fixes_en(kind: str, parts: dict[str, Any]) -> list[str]:
+    fixes = []
+    if parts["voice"] >= SHOWN or parts["same_hook"]:
+        fixes.append(
+            "Write new text on the slides, above all the first one (free)."
+            if kind == "photos"
+            else "Write a new opening line and voice-over (costs one voice recording, no clip)."
+        )
+    if max(parts["clips"], parts["visual"]) >= SHOWN:
+        fixes.append(
+            {
+                "photos": "Replace the first slide with a new scene image.",
+                "dub": "Film a new part of your own (your face, voice or the real product) to open with.",
+                "live": "Pick another part of the LIVE, or cut from a different LIVE.",
+            }.get(kind, "Replace the opening scene with a new clip (one video request).")
+        )
+        if kind not in ("dub", "live"):
+            fixes.append(
+                "Film a part of your own (your face, voice or the real product) and put it first."
+            )
+    fixes.append(_DONT_POST_BOTH_EN)
+    return fixes
+
+
 def _reasons(target: dict[str, Any], parts: dict[str, Any]) -> list[str]:
     reasons = []
     if parts["clips"]:
@@ -247,7 +312,8 @@ def _fixes(kind: str, parts: dict[str, Any]) -> list[str]:
 
 
 def verdict(target: dict[str, Any], others: list[dict[str, Any]]) -> dict[str, Any]:
-    """The plain Vietnamese verdict on the target against the closest other output."""
+    """The verdict on the target against the closest other output, in Vietnamese (the posting
+    checklist) and under `en` in English (the screen)."""
     scored = [(compare(target, other), other) for other in others]
     best = max(scored, key=lambda pair: pair[0]["score"], default=None)
     hook_note = _HOOK_NOTE if target["kind"] == "hook" else ""
@@ -261,11 +327,18 @@ def verdict(target: dict[str, Any], others: list[dict[str, Any]]) -> dict[str, A
             "fixes": [],
             "hook_note": hook_note,
             "compared": len(others),
+            "en": {
+                "verdict": "Different",
+                "reasons": [],
+                "fixes": [],
+                "hook_note": _HOOK_NOTE_EN if target["kind"] == "hook" else "",
+            },
         }
     parts, other = best
     shown = percent(parts["score"])
     name = display_name(other)
     duplicate = parts["score"] >= SAME
+    name_en = _display_name_en(other)
     return {
         "level": _DUPLICATE if duplicate else _NEAR_LEVEL,
         "verdict": f"Trùng với {name} ({shown}%)" if duplicate else f"Gần giống {name} ({shown}%)",
@@ -275,6 +348,15 @@ def verdict(target: dict[str, Any], others: list[dict[str, Any]]) -> dict[str, A
         "fixes": _fixes(target["kind"], parts),
         "hook_note": hook_note or (_HOOK_NOTE if other["kind"] == "hook" else ""),
         "compared": len(others),
+        # the same verdict in English, for the screen; the Vietnamese above goes into the checklist
+        "en": {
+            "verdict": f"{'Duplicate of' if duplicate else 'Close to'} {name_en} ({shown}%)",
+            "reasons": _reasons_en(target, parts),
+            "fixes": _fixes_en(target["kind"], parts),
+            "hook_note": _HOOK_NOTE_EN
+            if (target["kind"] == "hook" or other["kind"] == "hook")
+            else "",
+        },
     }
 
 

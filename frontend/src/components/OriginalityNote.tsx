@@ -11,11 +11,12 @@ export function OriginalityNote({ url, version }: { url: string; version?: strin
   });
   if (check.isPending) return <p className="muted small">Checking how much this repeats your other videos…</p>;
   if (check.isError) return <p className="muted small">The originality check could not run; you can still download.</p>;
-  const result = check.data;
+  // The screen reads the English text; the Vietnamese one is for the posting checklist
+  const result = { ...check.data, ...(check.data.en ?? {}) };
   if (result.level === "different") {
     return (
       <p className="muted small">
-        {`Originality: ${result.verdict} (compared with ${result.compared} other videos and photo posts).`}
+        {`Originality: ${result.verdict} (compared with ${check.data.compared} other videos and photo posts).`}
         {result.hook_note && <><br />{result.hook_note}</>}
       </p>
     );

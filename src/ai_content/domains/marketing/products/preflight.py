@@ -193,12 +193,13 @@ def _originality(result: dict[str, Any] | None) -> dict[str, Any]:
     label = "Not a duplicate of your other outputs"
     if result is None:
         return _check("originality", label, WARN, "Not compared yet; open the originality note")
-    fix = result["fixes"][0] if result["fixes"] else ""
+    shown = result.get("en", result)  # the screen reads English; an older stored verdict has none
+    fix = shown["fixes"][0] if shown["fixes"] else ""
     if result["level"] == "duplicate":
-        return _check("originality", label, FAIL, result["verdict"], None, fix)
+        return _check("originality", label, FAIL, shown["verdict"], None, fix)
     if result["level"] == "near":
-        return _check("originality", label, WARN, result["verdict"], None, fix)
-    return _check("originality", label, PASS, result["verdict"])
+        return _check("originality", label, WARN, shown["verdict"], None, fix)
+    return _check("originality", label, PASS, shown["verdict"])
 
 
 def _series(c: Context) -> dict[str, Any] | None:

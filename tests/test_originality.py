@@ -111,6 +111,21 @@ def test_an_identical_output_is_a_duplicate_and_another_one_is_different() -> No
     assert verdict(_print(), [])["compared"] == 0
 
 
+def test_the_screen_gets_the_same_verdict_in_english() -> None:
+    same = verdict(_print(), [_print(output_id="video:61-v2", group_id="61-v2")])
+    english = same["en"]
+    assert english["verdict"] == "Duplicate of video “Kem chống nắng” (100%)"
+    assert english["reasons"][0].startswith("Reuses 3/3 identical scenes")
+    assert "Same opening line on screen." in english["reasons"]
+    assert english["fixes"][0].startswith("Write a new opening line")
+    assert len(english["reasons"]) == len(same["reasons"]) and len(english["fixes"]) == len(
+        same["fixes"]
+    )
+
+    nothing = verdict(_print(), [])
+    assert nothing["en"] == {"verdict": "Different", "reasons": [], "fixes": [], "hook_note": ""}
+
+
 def test_a_hook_variant_is_near_its_main_video_and_says_how_to_post_it() -> None:
     said = [HOOK, *(s["voiceover"] for s in SHOTS[1:])]
     hook = _print(
@@ -127,6 +142,9 @@ def test_a_hook_variant_is_near_its_main_video_and_says_how_to_post_it() -> None
     lines = checklist_lines(result)
     assert lines[0].startswith("Kiểm tra trùng lặp: Gần giống") and lines[2] == result["hook_note"]
     assert lines[1].startswith("Cách sửa rẻ nhất: ")
+
+    assert result["en"]["verdict"] == f"Close to video “Kem chống nắng” ({result['percent']}%)"
+    assert "do not post them all on one account" in result["en"]["hook_note"]
 
     # the main video is told the same about its hook variant
     back = verdict(_print(), [hook])
